@@ -3,16 +3,17 @@
 const API="https://lpedwlvhaqjpeimgpbzx.supabase.co/rest/v1/rpc/",KEY="sb_publishable_jrEOVDLKlOaqmJ_Kut4SSQ_iNoaDcuz";
 const $=q=>document.querySelector(q),M=$("#m");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const mem={};const ls={get(k){try{return localStorage.getItem("fv-"+k)}catch(e){return mem[k]??null}},set(k,v){mem[k]=v;try{localStorage.setItem("fv-"+k,v)}catch(e){}},del(k){delete mem[k];try{localStorage.removeItem("fv-"+k)}catch(e){}}};
+// The demo (demo/) keeps everything in memory, so it can never touch a real sign-in on the same phone.
+const DEMO=window.FV_DEMO,mem=DEMO?{...DEMO.start}:{};const ls=DEMO?{get:k=>mem[k]??null,set(k,v){mem[k]=v},del(k){delete mem[k]}}:{get(k){try{return localStorage.getItem("fv-"+k)}catch(e){return mem[k]??null}},set(k,v){mem[k]=v;try{localStorage.setItem("fv-"+k,v)}catch(e){}},del(k){delete mem[k];try{localStorage.removeItem("fv-"+k)}catch(e){}}};
 const J=(s,d)=>{try{return JSON.parse(s)??d}catch(e){return d}};
 let code=ls.get("code"),laps=J(ls.get("laps"),[]),people=J(ls.get("people"),{}),me=ls.get("me")||"",pin=ls.get("pin")||"",prof="",editing=false,want="",view="team",sel={track:"",a:"",b:"",s:""},zi=0,q=null,round=null,run=0,typed="";
 let seen=J(ls.get("seen"),null);
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,iOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
-const readHash=()=>{if(!location.hash.startsWith("#code="))return"";try{return decodeURIComponent(location.hash.slice(6)).trim()}catch(e){return""}};
-const inviteURL=()=>location.origin+location.pathname+"#code="+encodeURIComponent(code);
+const readHash=()=>{if(DEMO||!location.hash.startsWith("#code="))return"";try{return decodeURIComponent(location.hash.slice(6)).trim()}catch(e){return""}};
+const inviteURL=()=>DEMO?location.origin+location.pathname:location.origin+location.pathname+"#code="+encodeURIComponent(code);
 // An iPhone gives a Home Screen app its own empty storage. Leaving the code in the address (and dropping the
 // manifest, whose start page would replace it) lets the Home Screen copy open already connected.
-function holdCode(){if(iOS&&!standalone){document.querySelector("link[rel=manifest]")?.remove();if(code)history.replaceState(null,"","#code="+encodeURIComponent(code))}else if(location.hash)history.replaceState(null,"",location.pathname)}
+function holdCode(){if(DEMO)return;if(iOS&&!standalone){document.querySelector("link[rel=manifest]")?.remove();if(code)history.replaceState(null,"","#code="+encodeURIComponent(code))}else if(location.hash)history.replaceState(null,"",location.pathname)}
 {const c=readHash();if(c&&c!==code){if(code){laps=[];people={};me="";for(const k of["laps","people","me","seen","dirty","pin"])ls.del(k);pin="";seen=null}code=c;ls.set("code",c)}}
 let installEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(view==="me"&&code&&me)draw()});
 const COLORS=["#b98aff","#62b0ff","#ff7a70","#4fd18b","#f3c94f","#ff9ad5","#5fd9d4","#ff9f55"];
@@ -42,13 +43,13 @@ const shortTrack=t=>t.replace(/ International( Circuit)?$| Speedway$|^Circuit de
 const mph=k=>Math.round(k*.621371),ft=m=>Math.round(m*3.28084/5)*5;
 const ord=n=>n<1?"Neutral":n+(["th","st","nd","rd"][n]||"th");
 
-async function rpc(fn,body){
+async function rpc(fn,body){if(DEMO)return DEMO.rpc(fn,body);
   const r=await fetch(API+fn,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
   if(!r.ok){const j=await r.json().catch(()=>({}));throw Object.assign(new Error(j.message||"HTTP "+r.status),{bad:/bad team code/.test(j.message||"")})}
   return r.json();
 }
 // Lap traces are kept on the phone so they open with no signal.
-const idb=new Promise(res=>{try{const r=indexedDB.open("fierro-vector",1);r.onupgradeneeded=()=>r.result.createObjectStore("laps");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
+const idb=DEMO?Promise.resolve(null):new Promise(res=>{try{const r=indexedDB.open("fierro-vector",1);r.onupgradeneeded=()=>r.result.createObjectStore("laps");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 const store=async(op,...a)=>{const d=await idb;if(!d)return;return new Promise(res=>{try{const r=d.transaction("laps",op==="get"||op==="getAllKeys"?"readonly":"readwrite").objectStore("laps")[op](...a);r.onsuccess=()=>res(r.result);r.onerror=()=>res()}catch(e){res()}})};
 const cache=new Map();
 async function raw(l){const k=l.id+"|"+l.rev;let b=await store("get",k);if(!b){b=await rpc("ps_sync_get",{p_code:code,p_id:l.id});if(!b)throw new Error("gone");await store("put",b,k)}return b}
@@ -340,4 +341,4 @@ async function sync(first){
 $("#nav").onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(v){view=v;prof="";editing=false;draw();scrollTo(0,0)}};
 holdCode();draw();if(code)sync();
 setInterval(()=>{if(!document.hidden)sync()},60000);addEventListener("online",()=>sync());document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
-if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(!DEMO&&"serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
