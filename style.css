@@ -91,3 +91,7 @@ section[id]{scroll-margin-top:0}
 img.dk,picture.dk{display:none}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lt{display:none}:root:not([data-theme=light]) .dk{display:block}}
 :root[data-theme=dark] .lt{display:none}:root[data-theme=dark] .dk{display:block}
 @media(max-width:700px){.tb table{min-width:0;font-size:14px;table-layout:fixed}.tb th,.tb td{padding:12px 8px 12px 0;overflow-wrap:break-word}.tb tbody th{width:auto}.tb thead td{width:31%}}
+/* before release the page offers the demo, after it the download. tools/release.py flips the word on <html>. */
+[data-released=no] .rel,[data-released=yes] .pre{display:none!important}
+.small{display:none}@media(max-width:700px){.small{display:inline}}
+@media(min-width:901px){[data-released=yes] .join ol{grid-template-columns:repeat(2,minmax(0,1fr))}}

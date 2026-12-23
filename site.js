@@ -1,7 +1,7 @@
 "use strict";
 (async()=>{
   const lb=document.querySelector("#look"),isD=()=>look.apply(look.now()),ll=()=>lb.textContent=isD()?"Light":"Dark";lb.onclick=()=>{look.set(isD()?"light":"dark");ll()};ll();
-  const $=s=>document.querySelector(s),D=await fetch("hero.json?v=19").then(r=>r.json());
+  const $=s=>document.querySelector(s),D=await fetch("hero.json?v=20").then(r=>r.json());
   // the corners that cost this driver the most, worst three in red
   $("#cs").innerHTML=D.corners.filter(c=>c.seg).map(c=>`<path class="hot" d="M${c.seg.map(p=>p.join(" ")).join("L")}"/>`).join("")+D.corners.map((c,i)=>`<g class="cn" role="button" tabindex="0" data-i="${i}" aria-pressed="false" aria-label="${c.n}, costs ${c.lost.toFixed(2)} seconds" transform="translate(${c.p[0]} ${c.p[1]})"><circle class="halo" r="30"/><circle class="ring" r="23"/><text y="6" text-anchor="middle">${c.n}</text></g>`).join("");
   const pick=i=>{const c=D.corners[i],todo=c.todo.map(t=>t.replace(/ (\d+ (ft|mph))/," <b>$1</b>")).join(". ");
