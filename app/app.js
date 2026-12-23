@@ -64,7 +64,7 @@ const cache=new Map();
 async function raw(l){const k=l.id+"|"+l.rev;let b=await store("get",k);if(!b){b=await rpc("ps_sync_get",{p_code:code,p_id:l.id});if(!b)throw new Error("gone");await store("put",b,k)}return b}
 const lasts={},told={};
 // Corner names come from the PC when it knows this track, so T5 is T5 on every screen. Otherwise corners count up.
-function names(g){const C=told[sel.track],o=g.zones.map((z,j)=>{const m=z.i/N*g.L,c=C?.map(c=>[Math.abs(c.d-m),c.n]).sort((a,b)=>a[0]-b[0])[0];return c&&c[0]<90?c[1]:null});
+function names(g,track=sel.track){const C=told[track],o=g.zones.map((z,j)=>{const m=z.i/N*g.L,c=C?.map(c=>[Math.abs(c.d-m),c.n]).sort((a,b)=>a[0]-b[0])[0];return c&&c[0]<90?c[1]:null});
   const ok=o.every(Boolean)&&new Set(o).size===o.length;return{full:g.zones.map((z,j)=>ok?o[j]:"Corner "+(j+1)),short:g.zones.map((z,j)=>ok&&/^T\d+[A-Z]?$/i.test(o[j])?o[j].slice(1):j+1)}}
 const mineOn=t=>best().find(T=>T.game+"|"+T.track===t)?.d[me];
 async function practice(t){const l=mineOn(t);if(!l)return null;const g=await load(l),p=g.meta.practice;if(!p||!Array.isArray(p.corners))return null;told[t]=p.corners;
@@ -132,7 +132,7 @@ function mapSVG(g,o={}){
   if(o.focus)s+=line(pts(o.focus.from,o.focus.to),"var(--ink)",13)+line(pts(o.focus.from,o.focus.to),"var(--tag)",4);
   const q=P(0),v=P(6),n=Math.hypot(v[0]-q[0],v[1]-q[1])||1,nx=-(v[1]-q[1])/n*13,ny=(v[0]-q[0])/n*13;if(!o.bare)s+=`<path d="M${q[0]-nx} ${q[1]-ny}L${q[0]+nx} ${q[1]+ny}" stroke="var(--ink)" stroke-width="3"/>`;
   (o.zones||[]).forEach((z,j)=>{if(o.only!=null&&o.only!==j)return;const p=P(z.i);
-    s+=o.irons?`<g class="cn" role="button" tabindex="0" data-c="${j}" aria-pressed="${j===pickC}" style="color:${col(o.irons[j])}" aria-label="Corner ${j+1}, ${esc(nm(o.irons[j]))}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle class="halo" r="31"/><circle class="ring" r="24" fill="${col(o.irons[j])}"/><g transform="translate(-15.5 -15.5) scale(.31)">${iron(nm(o.irons[j]),people[o.irons[j]]?.iron??irony(o.irons[j]),"var(--bone)",8).replace("<svg",'<svg width="100" height="100"')}</g></g>`
+    s+=o.irons?`<g class="cn" role="button" tabindex="0" data-c="${j}" aria-pressed="${j===pickC}" style="color:${col(o.irons[j])}" aria-label="${esc(o.names?o.names[j]:"Corner "+(j+1))}, ${esc(nm(o.irons[j]))}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle class="halo" r="31"/><circle class="ring" r="24" fill="${col(o.irons[j])}"/><g transform="translate(-15.5 -15.5) scale(.31)">${iron(nm(o.irons[j]),people[o.irons[j]]?.iron??irony(o.irons[j]),"var(--bone)",8).replace("<svg",'<svg width="100" height="100"')}</g></g>`
     :`<circle cx="${p[0]}" cy="${p[1]}" r="15" fill="var(--ink)"/><text x="${p[0]}" y="${p[1]+6}" text-anchor="middle" font-size="17" fill="var(--tag)">${o.names?o.names[j]:j+1}</text>`});
   if(!o.bare)s+=`<g id="dot2" visibility="hidden"><circle r="13" fill="var(--tag)" stroke="${o.c2||"var(--ink)"}" stroke-width="6"/></g><g id="dot" visibility="hidden"><circle r="14" fill="${o.c1||"var(--ink)"}" stroke="var(--bone)" stroke-width="4"/></g>`;
   mapSVG.P=P;mapSVG.at=at;return`${o.bare?"":'<div class="map">'}<svg viewBox="0 0 ${(W*k+E*2).toFixed(0)} ${(H*k+E*2).toFixed(0)}" ${o.irons?'aria-label="Track map with the driver who holds each corner"':'role="img" aria-label="Track map"'}>${s}</svg>${o.bare?"":"</div>"}`;
@@ -256,7 +256,7 @@ async function home(id){
 async function holders(track){
   const T=best().find(t=>t.game+"|"+t.track===track),L=[];for(const l of T.rows)try{L.push({l,g:await load(l)})}catch(e){}
   if(!L.length)throw new Error("no laps");
-  const ref=L[0],Z=ref.g.zones,C=Z.map((z,j)=>{const r=L.map(x=>({d:x.l.driver,l:x.l,g:x.g,t:x.g.t[z.to]-x.g.t[z.from]})).sort((a,b)=>a.t-b.t);return{j,z,r,d:r[0].d}});
+  await practice(track).catch(()=>{});const ref=L[0],Z=ref.g.zones,F=names(ref.g,track).full,C=Z.map((z,j)=>{const r=L.map(x=>({d:x.l.driver,l:x.l,g:x.g,t:x.g.t[z.to]-x.g.t[z.from]})).sort((a,b)=>a.t-b.t);return{j,z,r,d:r[0].d,n:F[j]}});
   const dream=ref.l.lap_time-C.reduce((a,c)=>a+Math.max(0,c.r.find(x=>x.d===ref.l.driver).t-c.r[0].t),0);
   return{T,L,Z,C,g:ref.g,dream,n:d=>C.filter(c=>c.d===d).length};
 }
@@ -294,19 +294,19 @@ function team(){
       const x=nextUp(o);if(x&&(!top||x.gap<top.gap))top={...x,T,o}}
     const el=$("#nx1");if(!el)return;
     if(!top){el.innerHTML=all?`<div class="next">${brandOf(me,6).replace(/stroke="var[^"]*"/,'stroke="currentColor"')}<span><h3>Every corner is yours</h3><p>All ${all} of them. Go defend them.</p></span></div>`:`<p style="margin:0 0 4px">Once a friend drives the same track as you, this shows the next corner you can take.</p>`;return}
-    el.innerHTML=`<button class="next">${brandOf(top.c.d,6).replace(/stroke="var[^"]*"/,'stroke="currentColor"')}<span><h3>Take Corner ${top.c.j+1} from ${esc(nm(top.c.d))}</h3><p>${esc(shortTrack(top.T.track))}. You're ${gapS(top.gap)}s away.</p></span></button><p style="margin:10px 0 0">You hold <b>${have} of ${all}</b> corners.</p>`;
+    el.innerHTML=`<button class="next">${brandOf(top.c.d,6).replace(/stroke="var[^"]*"/,'stroke="currentColor"')}<span><h3>Take ${esc(top.c.n)} from ${esc(nm(top.c.d))}</h3><p>${esc(shortTrack(top.T.track))}. You're ${gapS(top.gap)}s away.</p></span></button><p style="margin:10px 0 0">You hold <b>${have} of ${all}</b> corners.</p>`;
     $(".next").onclick=()=>open(top.T.game+"|"+top.T.track,top.c.j)})();
 }
 function ownView(o){
   const names=[...new Set(o.C.map(c=>c.d))].sort((a,b)=>o.n(b)-o.n(a)),solo=o.L.length<2,x=nextUp(o);if(pickC===null||pickC>=o.C.length)pickC=x?x.c.j:0;
-  const paint=()=>{const y=scrollY;M.innerHTML=`<div class="field">${pickTrack()}${mapSVG(o.g,{zones:o.Z,irons:o.C.map(c=>c.d)})}<div class="tally">${names.map(d=>`<span>${brandOf(d,8)}<b>${o.n(d)}</b> ${esc(nm(d))}</span>`).join("")}</div></div>${solo?`<h2>Nobody to beat yet</h2><p class="mu">These corners are ${esc(nm(o.L[0].l.driver))}'s until a friend sets a lap here.</p>`:card()}
+  const paint=()=>{const y=scrollY;M.innerHTML=`<div class="field">${pickTrack()}${mapSVG(o.g,{zones:o.Z,names:o.C.map(c=>c.n),irons:o.C.map(c=>c.d)})}<div class="tally">${names.map(d=>`<span>${brandOf(d,8)}<b>${o.n(d)}</b> ${esc(nm(d))}</span>`).join("")}</div></div>${solo?`<h2>Nobody to beat yet</h2><p class="mu">These corners are ${esc(nm(o.L[0].l.driver))}'s until a friend sets a lap here.</p>`:card()}
     ${solo?"":`<div class="sect"><h3>The lap you could all do</h3><p>Everyone's best corners in one lap.</p><p class="num" style="font-size:44px;line-height:1;margin:10px 0">${fmt(o.dream)}</p><p class="mu">That's ${(o.L[0].l.lap_time-o.dream).toFixed(3)}s quicker than ${esc(nm(o.L[0].l.driver))}'s best.</p></div>`}
-    <div class="sect"><button class="p wide" id="shr" style="margin:0">Share this map</button><p class="mu sm">Tap any iron on the map to see that corner. Corners go in driving order, so the numbers aren't official turn numbers.</p></div>`;
+    <div class="sect"><button class="p wide" id="shr" style="margin:0">Share this map</button><p class="mu sm">Tap any iron on the map to see that corner.${/^Corner /.test(o.C[0].n)?" Corners go in driving order, so the numbers aren't official turn numbers.":""}</p></div>`;
     bind();document.querySelectorAll(".cn").forEach(e=>{const go=()=>{pickC=+e.dataset.c;paint();$(`.cn[data-c="${pickC}"]`)?.focus({preventScroll:true})};e.onclick=go;e.onkeydown=k=>{if(k.key==="Enter"||k.key===" "){k.preventDefault();go()}}});
     const r=$("#rc");if(r)r.onclick=()=>{const c=o.C[pickC];sel.a=(o.L.find(l=>l.l.driver===me)||o.L[1]).l.id;sel.b=(c.d===me?c.r[1]:c.r[0]).l.id;zi=0;view="cmp";cmpAt=c.z.from;draw();scrollTo(0,0)};
     $("#shr").onclick=()=>shareMap(o,names);scrollTo(0,y)};
   const card=()=>{const c=o.C[pickC],m=c.r.find(x=>x.d===me),own=c.d===me,gap=own?c.r[1].t-c.r[0].t:m?m.t-c.r[0].t:0,t=!own&&m?why(m.g,c.r[0].g,c.z):null;
-    return`<div class="held">${brandOf(c.d,6)}<div><h2>Corner ${c.j+1} is ${own?"yours":esc(nm(c.d))+"'s"}</h2><p>${own?`You have it by ${gapS(gap)}s over ${esc(nm(c.r[1].d))}.`:m?`You're ${gapS(gap)}s away.`:"You haven't set a lap here yet."}</p></div></div>
+    return`<div class="held">${brandOf(c.d,6)}<div><h2>${esc(c.n)} is ${own?"yours":esc(nm(c.d))+"'s"}</h2><p>${own?`You have it by ${gapS(gap)}s over ${esc(nm(c.r[1].d))}.`:m?`You're ${gapS(gap)}s away.`:"You haven't set a lap here yet."}</p></div></div>
     ${t?`<div class="fix"><h3>To take it</h3>${t.todo.length?`<ul>${t.todo.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:`<p>You both drive it almost the same. One clean run and it's yours.</p>`}<button class="p" id="rc">Race ${esc(nm(c.d))} here</button></div>`:own?`<p><button id="rc">Watch ${esc(nm(c.r[1].d))} chase you</button></p>`:""}
     <div class="rank">${c.r.map((x,i)=>`<span class="dn">${brandOf(x.d,8)}<b>${esc(nm(x.d))}</b></span><span class="num">${x.t.toFixed(3)}s</span><span class="num mu">${i?"+"+(x.t-c.r[0].t).toFixed(3):""}</span>`).join("")}</div>`};
   paint();

@@ -8,3 +8,5 @@ Website for fierrovector.com and the phone app (`/app/`). The PC app is not in t
 - `tools/build.py`: writes both app pages. After any app change, raise `V` in it and run it.
 - `fonts/`: Changa One and Atkinson Hyperlegible Next (SIL Open Font License, see `OFL.txt`).
 - The look before this one is tagged `before-redesign`.
+
+The Circuit of the Americas outline in the demo comes from github.com/bacinger/f1-circuits (MIT License, copyright 2019-2025 Tomislav Bacinger).
