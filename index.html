@@ -3,62 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fierro Vector: sim racing telemetry that tells you what to fix</title>
-<meta name="description" content="Records your laps in Le Mans Ultimate, Assetto Corsa Competizione and Assetto Corsa, then shows which corners cost you time and why.">
+<title>Fierro Vector: own every corner</title>
+<meta name="description" content="Sim racing telemetry for you and your friends. See who's fastest through every corner in Le Mans Ultimate, ACC and Assetto Corsa, and how to take it from them.">
 <!-- Private testing: remove the next line at launch so search engines can list the site. -->
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0d0b12">
+<meta name="theme-color" content="#ffc814">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png">
-<link rel="preload" href="fonts/saira-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="preload" href="fonts/changa-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
-<header class="in top">
-  <a class="logo" href="./"><img src="icon.svg" alt="" width="40" height="40">Fierro Vector</a>
-  <a class="link" href="app/">Phone app</a>
-</header>
-<main>
-  <div class="hero in">
-    <div class="row">
-      <h1>Know which corner cost you</h1>
-      <div><p>Fierro Vector records your sim laps and tells you what to fix.</p>
-      <a class="btn" href="app/">Open the phone app</a></div>
-    </div>
-    <figure>
-      <div class="shot"><picture><source media="(max-width:820px)" srcset="img/lost-m.webp" width="620" height="520"><img src="img/lost.webp" width="1880" height="520" alt="The app's three biggest losses on a lap: 0.353 seconds at T2, 0.195 at T6 and 0.173 at T4, each with what to change and a drawing of the corner."></picture></div>
-      <figcaption>A real lap at Fuji Speedway, 0.438 seconds off the driver’s best.</figcaption>
-    </figure>
+<div class="field">
+<header class="in top"><a class="logo" href="./"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="13" aria-hidden="true"><path d="M14 94V14H86L52 86L36 50H14"/></svg>Fierro Vector</a><a class="link" href="app/">Sign in</a></header>
+<main id="top" class="in hero">
+  <div class="say">
+    <h1>Own every corner</h1>
+    <p>Whoever’s fastest through a corner puts their mark on it. Go take it back.</p>
+    <div class="acts"><a class="btn" href="app/demo/">Try the demo</a></div>
   </div>
-  <section class="in side">
-    <div><h2>See it corner by corner</h2><p>Your line, brake point and minimum speed sit next to your best lap, with a grade and a fix in plain English.</p></div>
-    <div class="shot"><picture><source media="(max-width:820px)" srcset="img/corner-m.webp" width="962" height="707"><img src="img/corner.webp" loading="lazy" width="1880" height="912" alt="Corner view for T2: apex speed 79 mph against 91 on the best lap, with speed, throttle and brake traces."></picture></div>
-  </section>
-  <section class="in full">
-    <h2>The whole lap, laid over your best</h2>
-    <p>Speed, throttle, brake, steering, gears and track position, lined up by where you are on the track.</p>
-    <div class="shot"><picture><source media="(max-width:820px)" srcset="img/traces-m.webp" width="900" height="690"><img src="img/traces.webp" loading="lazy" width="1880" height="956" alt="Two laps compared as line charts, with the costliest corners marked."></picture></div>
-  </section>
-  <section class="in phones">
-    <div class="pair">
-      <div class="shot"><img src="img/phone-cmp.webp" loading="lazy" width="780" height="1600" alt="Phone app comparing two Watkins Glen laps on a track map."></div>
-      <div class="shot"><img src="img/phone-study.webp" loading="lazy" width="780" height="1600" alt="Phone app showing the braking zones at Watkins Glen."></div>
-    </div>
-    <div><h2>Study it away from the rig</h2><p>Your team's best laps sync to your phone. Compare two, learn the brake points, then quiz yourself.</p>
-    <a class="link" href="app/">Open the phone app</a></div>
-  </section>
-  <section class="in facts">
-    <h2>What you need to know</h2>
-    <dl>
-      <div><dt>Games</dt><dd>Le Mans Ultimate, Assetto Corsa Competizione and Assetto Corsa, on a Windows PC.</dd></div>
-      <div><dt>While you drive</dt><dd>A spoken engineer calls out where you lost time. An overlay shows your gap and next brake marker. Both can be turned off.</dd></div>
-      <div><dt>Wheel Safe</dt><dd>If your wheel shakes or your game stutters, one switch leaves only the lap recording running on your PC.</dd></div>
-      <div><dt>Getting it</dt><dd>It’s in private testing with a small team right now, so there’s no public download yet. The phone app needs a team code.</dd></div>
-    </dl>
-  </section>
+  <div class="mapbox">
+    <svg class="map" id="map" viewBox="0 0 688 410" aria-label="Track map. Each corner shows the mark of the driver who holds it."><path class="track" d="M276.4 340.7L282.4 341.2L288.7 341.8L295.3 342.4L301.5 342.9L307.9 343.5L314.7 344.1L321 344.6L327.4 345.2L333.8 345.8L340.4 346.3L346.8 346.9L353.3 347.5L359.7 348L366.3 348.6L372.6 349.2L379.1 349.8L385.5 350.3L392 350.9L398.6 351.5L405 352.1L411.4 352.6L417.9 353.2L424.3 353.8L430.9 354.3L437.4 354.9L443.7 355.5L450.4 356.1L456.6 356.6L463.2 357.2L469.5 357.8L476.1 358.3L482.6 358.9L488.9 359.5L495.5 360.1L501.8 360.6L508.4 361.2L514.7 361.8L521.3 362.5L527.9 363.7L534 364.9L540.7 365.8L547.2 366.4L553.8 366.3L560.4 365.8L566.5 364.3L571.4 361.5L575.2 357.8L577.7 353.1L579 347.2L579.1 340.9L578.9 334.5L577.9 328.2L576.8 321.8L575.3 315.4L573.9 309.3L572.9 303.1L571.9 296.7L571 290.6L570 284.3L568.7 277.9L567.2 271.8L565.8 265.5L564.8 259.3L564.1 252.9L563.9 246.5L564 240.1L564.6 233.8L566.2 227.8L568.4 222.3L571.3 217.1L574.7 212.3L578.9 207.9L583.7 203.7L588.5 199.8L593.5 196.4L598.9 193.2L604.3 190.2L610.2 187.4L615.8 185L621.5 182.2L626.9 178.9L631.9 175.5L636.7 171.3L641.2 166.6L643.6 162L643.9 157L641.8 152.1L637.2 147.9L631.1 144L624.7 140.7L618.2 138.1L611.8 135.7L605 133.6L598.1 131.4L591.6 129L585 126.4L578.6 123.9L572 121.3L565.4 118.7L558.8 116.1L552.1 113.4L545.8 110.9L539.2 108.3L532.7 105.8L525.9 103.1L519.7 100.7L512.7 97.9L506.3 95.3L500.2 92.4L493.8 89.2L487.2 86.1L480.5 83.4L473.9 81.2L466.9 79.5L459.9 78.6L452.9 78.7L446.3 79.8L439.5 81.8L433.1 84.8L426.4 88.4L419.8 91.9L413.2 94.9L406.5 97L399.9 98.3L392.8 98.5L385.9 97.7L379.2 96L372.5 93.9L365.8 91.3L359.2 88.3L353.1 85.4L346.6 82.4L340.1 79.8L333.3 77.1L326.8 74.5L320.5 72L313.8 69.4L307.3 66.8L300.7 64.1L294.2 61.1L287.9 58L281.6 55.3L274.8 52.7L268 50.5L261.3 48.6L254.4 46.9L247.3 45.5L240.3 44.5L233.1 44L225.6 44.2L218.5 45.2L211.1 47.1L203.9 49.7L197 52.9L190.7 56.7L184.7 61.5L179.2 66.8L174 72.5L169.4 78.1L164.8 84.3L160.4 90.6L156.4 96.9L152.6 103.7L149.2 110.2L145.9 117L142.5 124.2L139.1 130.8L135.4 137.7L132 144.1L128.4 150.7L124.7 157.6L121.1 164.3L117.6 170.8L113.9 177.6L110.3 184.4L106.7 191.1L103.1 197.7L99.5 204.3L95.9 211L92.3 217.8L88.6 224.7L85.1 231.1L81.4 237.9L77.8 244.7L74.3 251.2L70.7 257.8L67 264.6L62.8 271.1L58.5 277.6L54.6 284.1L50.9 290.9L48 297.8L45.5 305L44 312.2L45.5 318.3L49.3 322.5L54.3 323.9L60.1 322.7L66 320.6L71.5 318.1L77.1 314.9L82.2 311.7L87.3 308.3L92.8 304.7L98 301.8L103.5 298.7L109 295.6L114.5 292.6L119.7 289.6L125.2 286.6L130.6 283.5L136.2 280.4L141.7 277.3L146.9 274.1L151.8 270.6L157.1 267.1L162.4 263.9L168.1 261L173.9 258.5L179.7 256.4L185.7 254.7L192 253.9L198.4 254.4L204.7 256.1L210.3 258.6L216 262.2L221.2 266.7L226 271.6L230.8 276.8L235.2 282.6L239.3 288.3L243.1 294.1L246.9 300.2L250.9 306L255 311.5L259.3 317.4L263.5 323.1L267.6 328.7L271.9 334.6Z"/><g id="cs"></g></svg>
+    <div class="held" id="held" aria-live="polite"><span></span><div><h2>Tap a corner</h2><p>See who holds it and what it would take.</p></div></div>
+  </div>
 </main>
-<footer><div class="in">
-  <a class="logo" href="./">Fierro Vector</a>
-  <p>Built in San Antonio, Texas. Fierro Vector is an independent project. It isn’t made or endorsed by the makers of the games, tracks or cars it works with, and their names belong to their owners.</p>
+</div>
+<section class="name"><div class="in">
+  <div><h2>A fierro is iron. It’s also a rancher’s mark.</h2>
+  <p>In Mexico, a rancher’s fierro is their branding iron. The mark is registered to them, and it says who owns what.</p>
+  <p>Here, every driver gets one. Yours goes on each corner you win, and it stays there until somebody beats you through it.</p></div>
+  <div><label for="nm">Your name</label><input id="nm" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Phoenix"><div class="irons" id="irons"></div></div>
+</div></section>
+<section class="race"><div class="in">
+  <svg class="map" viewBox="0 0 688 410" role="img" aria-label="Two cars racing around the same track map"><path class="track" d="M276.4 340.7L282.4 341.2L288.7 341.8L295.3 342.4L301.5 342.9L307.9 343.5L314.7 344.1L321 344.6L327.4 345.2L333.8 345.8L340.4 346.3L346.8 346.9L353.3 347.5L359.7 348L366.3 348.6L372.6 349.2L379.1 349.8L385.5 350.3L392 350.9L398.6 351.5L405 352.1L411.4 352.6L417.9 353.2L424.3 353.8L430.9 354.3L437.4 354.9L443.7 355.5L450.4 356.1L456.6 356.6L463.2 357.2L469.5 357.8L476.1 358.3L482.6 358.9L488.9 359.5L495.5 360.1L501.8 360.6L508.4 361.2L514.7 361.8L521.3 362.5L527.9 363.7L534 364.9L540.7 365.8L547.2 366.4L553.8 366.3L560.4 365.8L566.5 364.3L571.4 361.5L575.2 357.8L577.7 353.1L579 347.2L579.1 340.9L578.9 334.5L577.9 328.2L576.8 321.8L575.3 315.4L573.9 309.3L572.9 303.1L571.9 296.7L571 290.6L570 284.3L568.7 277.9L567.2 271.8L565.8 265.5L564.8 259.3L564.1 252.9L563.9 246.5L564 240.1L564.6 233.8L566.2 227.8L568.4 222.3L571.3 217.1L574.7 212.3L578.9 207.9L583.7 203.7L588.5 199.8L593.5 196.4L598.9 193.2L604.3 190.2L610.2 187.4L615.8 185L621.5 182.2L626.9 178.9L631.9 175.5L636.7 171.3L641.2 166.6L643.6 162L643.9 157L641.8 152.1L637.2 147.9L631.1 144L624.7 140.7L618.2 138.1L611.8 135.7L605 133.6L598.1 131.4L591.6 129L585 126.4L578.6 123.9L572 121.3L565.4 118.7L558.8 116.1L552.1 113.4L545.8 110.9L539.2 108.3L532.7 105.8L525.9 103.1L519.7 100.7L512.7 97.9L506.3 95.3L500.2 92.4L493.8 89.2L487.2 86.1L480.5 83.4L473.9 81.2L466.9 79.5L459.9 78.6L452.9 78.7L446.3 79.8L439.5 81.8L433.1 84.8L426.4 88.4L419.8 91.9L413.2 94.9L406.5 97L399.9 98.3L392.8 98.5L385.9 97.7L379.2 96L372.5 93.9L365.8 91.3L359.2 88.3L353.1 85.4L346.6 82.4L340.1 79.8L333.3 77.1L326.8 74.5L320.5 72L313.8 69.4L307.3 66.8L300.7 64.1L294.2 61.1L287.9 58L281.6 55.3L274.8 52.7L268 50.5L261.3 48.6L254.4 46.9L247.3 45.5L240.3 44.5L233.1 44L225.6 44.2L218.5 45.2L211.1 47.1L203.9 49.7L197 52.9L190.7 56.7L184.7 61.5L179.2 66.8L174 72.5L169.4 78.1L164.8 84.3L160.4 90.6L156.4 96.9L152.6 103.7L149.2 110.2L145.9 117L142.5 124.2L139.1 130.8L135.4 137.7L132 144.1L128.4 150.7L124.7 157.6L121.1 164.3L117.6 170.8L113.9 177.6L110.3 184.4L106.7 191.1L103.1 197.7L99.5 204.3L95.9 211L92.3 217.8L88.6 224.7L85.1 231.1L81.4 237.9L77.8 244.7L74.3 251.2L70.7 257.8L67 264.6L62.8 271.1L58.5 277.6L54.6 284.1L50.9 290.9L48 297.8L45.5 305L44 312.2L45.5 318.3L49.3 322.5L54.3 323.9L60.1 322.7L66 320.6L71.5 318.1L77.1 314.9L82.2 311.7L87.3 308.3L92.8 304.7L98 301.8L103.5 298.7L109 295.6L114.5 292.6L119.7 289.6L125.2 286.6L130.6 283.5L136.2 280.4L141.7 277.3L146.9 274.1L151.8 270.6L157.1 267.1L162.4 263.9L168.1 261L173.9 258.5L179.7 256.4L185.7 254.7L192 253.9L198.4 254.4L204.7 256.1L210.3 258.6L216 262.2L221.2 266.7L226 271.6L230.8 276.8L235.2 282.6L239.3 288.3L243.1 294.1L246.9 300.2L250.9 306L255 311.5L259.3 317.4L263.5 323.1L267.6 328.7L271.9 334.6Z"/><path class="mid" d="M276.4 340.7L282.4 341.2L288.7 341.8L295.3 342.4L301.5 342.9L307.9 343.5L314.7 344.1L321 344.6L327.4 345.2L333.8 345.8L340.4 346.3L346.8 346.9L353.3 347.5L359.7 348L366.3 348.6L372.6 349.2L379.1 349.8L385.5 350.3L392 350.9L398.6 351.5L405 352.1L411.4 352.6L417.9 353.2L424.3 353.8L430.9 354.3L437.4 354.9L443.7 355.5L450.4 356.1L456.6 356.6L463.2 357.2L469.5 357.8L476.1 358.3L482.6 358.9L488.9 359.5L495.5 360.1L501.8 360.6L508.4 361.2L514.7 361.8L521.3 362.5L527.9 363.7L534 364.9L540.7 365.8L547.2 366.4L553.8 366.3L560.4 365.8L566.5 364.3L571.4 361.5L575.2 357.8L577.7 353.1L579 347.2L579.1 340.9L578.9 334.5L577.9 328.2L576.8 321.8L575.3 315.4L573.9 309.3L572.9 303.1L571.9 296.7L571 290.6L570 284.3L568.7 277.9L567.2 271.8L565.8 265.5L564.8 259.3L564.1 252.9L563.9 246.5L564 240.1L564.6 233.8L566.2 227.8L568.4 222.3L571.3 217.1L574.7 212.3L578.9 207.9L583.7 203.7L588.5 199.8L593.5 196.4L598.9 193.2L604.3 190.2L610.2 187.4L615.8 185L621.5 182.2L626.9 178.9L631.9 175.5L636.7 171.3L641.2 166.6L643.6 162L643.9 157L641.8 152.1L637.2 147.9L631.1 144L624.7 140.7L618.2 138.1L611.8 135.7L605 133.6L598.1 131.4L591.6 129L585 126.4L578.6 123.9L572 121.3L565.4 118.7L558.8 116.1L552.1 113.4L545.8 110.9L539.2 108.3L532.7 105.8L525.9 103.1L519.7 100.7L512.7 97.9L506.3 95.3L500.2 92.4L493.8 89.2L487.2 86.1L480.5 83.4L473.9 81.2L466.9 79.5L459.9 78.6L452.9 78.7L446.3 79.8L439.5 81.8L433.1 84.8L426.4 88.4L419.8 91.9L413.2 94.9L406.5 97L399.9 98.3L392.8 98.5L385.9 97.7L379.2 96L372.5 93.9L365.8 91.3L359.2 88.3L353.1 85.4L346.6 82.4L340.1 79.8L333.3 77.1L326.8 74.5L320.5 72L313.8 69.4L307.3 66.8L300.7 64.1L294.2 61.1L287.9 58L281.6 55.3L274.8 52.7L268 50.5L261.3 48.6L254.4 46.9L247.3 45.5L240.3 44.5L233.1 44L225.6 44.2L218.5 45.2L211.1 47.1L203.9 49.7L197 52.9L190.7 56.7L184.7 61.5L179.2 66.8L174 72.5L169.4 78.1L164.8 84.3L160.4 90.6L156.4 96.9L152.6 103.7L149.2 110.2L145.9 117L142.5 124.2L139.1 130.8L135.4 137.7L132 144.1L128.4 150.7L124.7 157.6L121.1 164.3L117.6 170.8L113.9 177.6L110.3 184.4L106.7 191.1L103.1 197.7L99.5 204.3L95.9 211L92.3 217.8L88.6 224.7L85.1 231.1L81.4 237.9L77.8 244.7L74.3 251.2L70.7 257.8L67 264.6L62.8 271.1L58.5 277.6L54.6 284.1L50.9 290.9L48 297.8L45.5 305L44 312.2L45.5 318.3L49.3 322.5L54.3 323.9L60.1 322.7L66 320.6L71.5 318.1L77.1 314.9L82.2 311.7L87.3 308.3L92.8 304.7L98 301.8L103.5 298.7L109 295.6L114.5 292.6L119.7 289.6L125.2 286.6L130.6 283.5L136.2 280.4L141.7 277.3L146.9 274.1L151.8 270.6L157.1 267.1L162.4 263.9L168.1 261L173.9 258.5L179.7 256.4L185.7 254.7L192 253.9L198.4 254.4L204.7 256.1L210.3 258.6L216 262.2L221.2 266.7L226 271.6L230.8 276.8L235.2 282.6L239.3 288.3L243.1 294.1L246.9 300.2L250.9 306L255 311.5L259.3 317.4L263.5 323.1L267.6 328.7L271.9 334.6Z"/><circle id="b" r="17" fill="var(--riley)" stroke="var(--white)" stroke-width="4"/><circle id="a" r="17" fill="var(--jordan)" stroke="var(--white)" stroke-width="4"/></svg>
+  <div><h2>Race their best lap</h2><p>Both laps start together. Brown is Riley, green is Jordan. Watch where Riley gets away, and you know which corner to work on.</p>
+  <button class="btn" id="go">Race it</button><div class="gap" id="gap">0.0s<small>on the clock</small></div></div>
+</div></section>
+<section class="desk"><div class="in">
+  <div class="head"><h2>It tells you what to change</h2><p>Not just that you’re slow. How many feet later to brake, how much more speed to carry, and when to get back on the gas.</p></div>
+  <figure><picture><source media="(max-width:900px)" srcset="img/corner-m.webp" width="1000" height="700"><img src="img/corner.webp" loading="lazy" width="1872" height="872" alt="The PC app on one corner at Fuji Speedway. Slowest speed 79 mph against 91 on the best lap, with the advice to release the brake earlier and brake 26 feet later."></picture>
+  <figcaption>The PC app, on a real lap at Fuji Speedway.</figcaption></figure>
+</div></section>
+<div class="in"><dl>
+  <div><dt>Your games</dt><dd>Le Mans Ultimate, Assetto Corsa Competizione and Assetto Corsa on a Windows PC. It records on its own while you drive.</dd></div>
+  <div><dt>In your ear</dt><dd>An engineer calls out where you lost time as you leave the corner. Turn it off whenever you want.</dd></div>
+  <div><dt>On your phone</dt><dd>Your team’s laps show up on their own. Race them, learn their brake points and quiz yourself away from the rig.</dd></div>
+  <div><dt>Wheel Safe</dt><dd>Wheel shaking or game stuttering? One switch and your PC does nothing but record.</dd></div>
+</dl></div>
+<footer class="end"><div class="in">
+  <h2>Go take a corner</h2>
+  <p style="margin-top:18px">Fierro Vector is in private testing with a small team, so there’s no download yet. The demo is open to anyone.</p>
+  <a class="btn" href="app/demo/">Try the demo</a>
+  <p class="fine">Made in San Antonio, Texas. The laps on this page’s maps are simulated and the drivers are made up. Fierro Vector is independent. It isn’t made or endorsed by the makers of the games, cars or tracks it works with, and their names belong to them.</p>
 </div></footer>
+<script src="irons.js?v=13"></script><script src="site.js?v=13"></script>
 </body>
 </html>

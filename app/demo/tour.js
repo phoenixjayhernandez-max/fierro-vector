@@ -3,13 +3,12 @@
   const el=q=>document.querySelector(q),tab=v=>el(`nav [data-v=${v}]`).click(),mode=m=>()=>{tab("study");when(`[data-mode=${m}]`,b=>b.click())};
   const when=(q,f,n=40)=>{const e=el(q);if(e)f(e);else if(n)setTimeout(()=>when(q,f,n-1),100)};
   const S=[
-    ["Welcome to the demo team","You're Alex, one of four made-up drivers. This list is everyone's best lap at each track. On a real team it fills in by itself after you drive.",()=>tab("team")],
-    ["Look at one lap","Green is fast and red is slow. Drag the slider to move around the track, and scroll down for speed, throttle and brake.",()=>tab("lap")],
-    ["Find the time you're missing","Your lap against a teammate's. Red is where you lose time to them. Below the map are the spots that cost the most, with the reason.",()=>tab("cmp")],
+    ["You're Alex","This is a made-up team of four. At the top is the next corner you could take, and who has it now.",()=>tab("team")],
+    ["Whoever's fastest brands it","Every corner carries the iron of the driver who's quickest through it. Tap one to see who's behind them, and what you'd change to take it.",()=>tab("own")],
+    ["Race their ghost","Press Race it. Your lap and theirs start together, so you can see where they pull away.",()=>tab("cmp")],
     ["Learn the brake points","Every braking zone up close, with how far out the brakes go on.",mode("brake")],
-    ["Go spot by spot","The guide takes you around one corner at a time, in driving order.",mode("guide")],
-    ["Quiz yourself","Ten questions on this lap. Your best score is saved to your profile, so try one now.",mode("quiz")],
-    ["Your profile","Your number, color, goals and quiz scores. You'd also invite teammates from here. Change anything you like, the demo resets when you reload.",()=>tab("me")]];
+    ["Quiz yourself","Ten questions on this lap. Your best score is saved to your profile.",mode("quiz")],
+    ["Make it yours","This is your profile. Tap Edit profile to pick your iron and color. Nothing here is saved, so mess around.",()=>tab("me")]];
   let i=0;
   const show=(go=true)=>{const[t,x,f]=S[i];el("#tt").textContent=t;el("#tx").textContent=x;el("#tn").textContent=`${i+1} of ${S.length}`;el("#bk").disabled=!i;el("#fw").textContent=i===S.length-1?"Start over":"Next";if(go){f();scrollTo(0,0)}};
   const shut=v=>{el("#tour").hidden=v;el("#open").hidden=!v;document.body.classList.toggle("shut",v)};
