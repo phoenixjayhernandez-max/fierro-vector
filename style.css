@@ -72,3 +72,7 @@ dl div{border-top:4px solid var(--ink);padding:18px 0 32px}dt{font:400 30px/1.1 
   .race .map{order:2}
 }
 @media(prefers-reduced-motion:reduce){.btn:active{transform:none}}
+
+/* the PC picture flips with the page */
+.dk{display:none}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .lt{display:none}:root:not([data-theme=light]) .dk{display:block}}
+:root[data-theme=dark] .lt{display:none}:root[data-theme=dark] .dk{display:block}
