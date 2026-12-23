@@ -24,10 +24,15 @@
     const b=$("#dl"),msg=$("#msg"),left=n=>n===1?"1 download":n+" downloads",base="It puts you on Phoenix’s team. This link is only for you.";
     if(t.left<1){b.disabled=true;msg.textContent="This link has used all its downloads. Ask Phoenix for a new one.";return}
     msg.textContent=base;
+    // Their app comes from the server, the installer around it is a plain file. Put together here, so the app itself is never public.
+    const give=(parts,type,name)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(parts,{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)};
     b.onclick=async()=>{b.disabled=true;b.textContent="Downloading";
-      try{const f=await open(true),u=Uint8Array.from(atob(f.data.replace(/\s/g,"")),c=>c.charCodeAt(0)),a=document.createElement("a");
-        a.href=URL.createObjectURL(new Blob([u],{type:"application/zip"}));a.download="Fierro Vector.zip";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
-        t.left=f.left;msg.textContent="It’s in your Downloads folder. "+(f.left?`This link has ${left(f.left)} left.`:"That was this link’s last download.")}
+      try{const q=await fetch("../setup/base.exe?v=1");if(!q.ok)throw new Error("base");const base=await q.arrayBuffer();
+        const f=await open(true),app=Uint8Array.from(atob(f.data.replace(/\s/g,"")),c=>c.charCodeAt(0)),end=new Uint8Array(16);
+        new DataView(end.buffer).setBigUint64(0,BigInt(app.length),true);end.set(new TextEncoder().encode("FVPAYLD1"),8);
+        give([base,app,end],"application/octet-stream","Fierro Vector Setup.exe");
+        t.left=f.left;msg.innerHTML=`It’s in your Downloads folder. ${f.left?`This link has ${left(f.left)} left.`:"That was this link’s last download."} <button class="link un" id="zip" type="button">Get the zip instead</button>`;
+        $("#zip").onclick=()=>give([app],"application/zip","Fierro Vector.zip")}
       catch(e){if(e.message==="link is off")return closed();msg.textContent=e.message==="no downloads left"?"This link has used all its downloads. Ask Phoenix for a new one.":"Couldn’t download it. Check your connection and try again."}
       b.textContent="Download for Windows";b.disabled=t.left<1}}
   addEventListener("hashchange",()=>location.reload());start();
