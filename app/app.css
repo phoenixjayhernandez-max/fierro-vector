@@ -22,7 +22,7 @@ input,textarea{background:#fff;border:2px solid var(--ink);border-radius:3px;min
 label,legend{display:block;font-size:15px;color:var(--soot);margin-bottom:4px}form label{margin-top:14px}
 svg{display:block;width:100%;height:auto}svg text{font-family:var(--hd)}
 /* the yellow field: whatever you're looking at sits on it */
-.field{background:var(--tag);margin:0 max(-18px,calc(50% - 50vw));padding:4px max(18px,calc(50vw - 342px)) 18px}
+.field{background:var(--tag);margin:0 calc(50% - 50vw);padding:4px max(18px,calc(50vw - 342px)) 18px}
 .field label{color:var(--ontag)}.field .mu{color:var(--ontag)}
 .field select{width:100%;appearance:none;border:0;border-bottom:3px solid var(--ink);border-radius:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12' fill='none' stroke='%2316130c' stroke-width='3.500'%3E%3Cpath d='M2 2l8 8 8-8'/%3E%3C/svg%3E") right 4px center/18px no-repeat;padding:6px 30px 6px 0;min-height:48px;cursor:pointer;text-overflow:ellipsis;font-weight:700}
 .field select#st{font:400 clamp(30px,9vw,44px)/1.1 var(--hd)}.field select option{font:400 17px var(--bd);background:var(--bone)}
@@ -69,3 +69,5 @@ nav{position:fixed;left:0;right:0;bottom:0;background:var(--ink);color:var(--bon
 nav button{border:0;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;min-height:64px;padding:0}nav button:hover{background:#2c2718}nav svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2.400}nav button[aria-current]{background:var(--tag);color:var(--ink)}nav button:focus-visible{outline-color:var(--tag);outline-offset:-5px;box-shadow:none}nav button[aria-current]:focus-visible{outline-color:var(--ink)}
 #toast{position:fixed;left:18px;right:18px;bottom:calc(80px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--ink);color:var(--tag);font-weight:700;padding:14px 16px;text-align:center;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .2s,visibility .2s;z-index:9}#toast.on{opacity:1;visibility:visible}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1,#sync{white-space:nowrap}
+@media(max-width:359px){.trk{grid-template-columns:minmax(0,1fr)}.shape{display:none}#sync{font-size:12px}h1{font-size:20px}.nums b{font-size:25px}}

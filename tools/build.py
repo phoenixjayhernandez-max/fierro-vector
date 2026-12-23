@@ -1,7 +1,7 @@
 """Writes app/index.html and app/demo/index.html from one template, so they can't drift apart.  python3 tools/build.py
 Raise V after any change to the app, so browsers don't mix old and new files."""
 import os,re
-V=14
+V=17
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
 LOGO=re.search(r"const LOGO='(.*?)'",open("irons.js").read()).group(1)
 ICON=dict(team='<path d="M4 6h16M4 12h16M4 18h10"/>',own='<path d="M12 3v9M12 12l-7 8M12 12l7 8M4 4h16"/>',cmp='<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>',study='<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/>',me='<circle cx="12" cy="8" r="4.500"/><path d="M4 21c1-5 4-6.500 8-6.500s7 1.500 8 6.500"/>')
