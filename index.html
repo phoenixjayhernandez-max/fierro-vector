@@ -7,11 +7,12 @@
 <meta name="description" content="Sim racing telemetry that shows which corners cost you the most, what to change, and whether you’re getting faster. For Le Mans Ultimate, ACC and Assetto Corsa.">
 <!-- Private testing: remove the next line at launch so search engines can list the site. -->
 <meta name="robots" content="noindex">
+<meta property="og:title" content="Fierro Vector: find your lost time"><meta property="og:description" content="See which corners cost you the most and what to change."><meta property="og:image" content="https://fierrovector.com/img/share.png"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1f35c9">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<script src="theme.js?v=22"></script>
-<link rel="stylesheet" href="style.css?v=22">
+<script src="theme.js?v=24"></script>
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <div class="field">
@@ -32,20 +33,20 @@
 <section class="how" id="how"><div class="in">
   <h2>How to use it</h2>
   <ol>
-    <li><div><h3>Drive</h3><p>Open Fierro Vector on your PC and start your game. It finds the game by itself and records every lap. You see your gap to your best lap live, and an engineer in your ear calls out where you lost time.</p></div><img class="lt" src="img/live.webp" loading="lazy" width="1600" height="1000" alt="The PC app at Circuit of the Americas, coming up to the brake marker for Turn 12: the gap to your best lap, sector times, speed, gear, pedals and both cars on the track. Simulated lap."><img class="dk" src="img/live-dark.webp" loading="lazy" width="1600" height="1000" alt="The PC app at Circuit of the Americas, coming up to the brake marker for Turn 12: the gap to your best lap, sector times, speed, gear, pedals and both cars on the track. Simulated lap."></li>
-    <li><div><h3>See what to change</h3><p>Open Analysis and it lines your lap up against your best, corner by corner. You get the difference in plain words: how many feet later to brake, how much more speed to carry, when to get back on the gas.</p></div><picture class="lt"><source media="(max-width:900px)" srcset="img/corner-m.webp" width="1000" height="700"><img src="img/corner.webp" loading="lazy" width="1866" height="867" alt="One corner at Fuji Speedway. Slowest speed 79 mph against 91 on the best lap, with the advice to release the brake earlier and brake 26 feet later."></picture><picture class="dk"><source media="(max-width:900px)" srcset="img/corner-m-dark.webp" width="1000" height="700"><img src="img/corner-dark.webp" loading="lazy" width="1866" height="867" alt="One corner at Fuji Speedway. Slowest speed 79 mph against 91 on the best lap, with the advice to release the brake earlier and brake 26 feet later."></picture></li>
-    <li class="ph"><div><h3>Work on one corner</h3><p>Your phone puts the corner that costs you the most at the top. Study it away from the rig, make it your focus, and after your next run it tells you if you fixed it.</p></div><div class="phone"><img class="lt" src="img/phone.webp" loading="lazy" width="780" height="1560" alt="The phone app: a track map with the three costliest corners in red, and advice for the first one. Simulated laps."><img class="dk" src="img/phone-dark.webp" loading="lazy" width="780" height="1560" alt="The phone app: a track map with the three costliest corners in red, and advice for the first one. Simulated laps."></div></li>
+    <li><div><h3>Drive</h3><p>Open it, start your game and go. It records every lap, shows your gap to your best live, and an engineer in your ear calls out where you lost time.</p></div><img class="lt" src="img/live.webp" loading="lazy" width="1600" height="1000" alt="The PC app at Circuit of the Americas, coming up to the brake marker for Turn 12: the gap to your best lap, sector times, speed, gear, pedals and both cars on the track. Simulated lap."><img class="dk" src="img/live-dark.webp" loading="lazy" width="1600" height="1000" alt="The PC app at Circuit of the Americas, coming up to the brake marker for Turn 12: the gap to your best lap, sector times, speed, gear, pedals and both cars on the track. Simulated lap."></li>
+    <li><div><h3>See what to change</h3><p>It lines your lap up against your best and tells you the difference: how many feet later to brake, how much more speed to carry, when to get on the gas.</p></div><picture class="lt"><source media="(max-width:900px)" srcset="img/corner-m.webp" width="1000" height="700"><img src="img/corner.webp" loading="lazy" width="1866" height="867" alt="One corner at Fuji Speedway. Slowest speed 79 mph against 91 on the best lap, with the advice to release the brake earlier and brake 26 feet later."></picture><picture class="dk"><source media="(max-width:900px)" srcset="img/corner-m-dark.webp" width="1000" height="700"><img src="img/corner-dark.webp" loading="lazy" width="1866" height="867" alt="One corner at Fuji Speedway. Slowest speed 79 mph against 91 on the best lap, with the advice to release the brake earlier and brake 26 feet later."></picture></li>
+    <li class="ph"><div><h3>Work on one corner</h3><p>Your phone puts your worst corner at the top. Make it your focus, and after your next run it tells you if you fixed it.</p></div><div class="phone"><img class="lt" src="img/phone.webp" loading="lazy" width="780" height="1560" alt="The phone app: a track map with the three costliest corners in red, and advice for the first one. Simulated laps."><img class="dk" src="img/phone-dark.webp" loading="lazy" width="780" height="1560" alt="The phone app: a track map with the three costliest corners in red, and advice for the first one. Simulated laps."></div></li>
   </ol>
 </div></section>
 <section class="uses" id="uses"><div class="in">
   <h2>What you can use it for</h2>
   <dl>
-    <div><dt>Learn a new track</dt><dd>See every brake point in feet, the slowest speed and the gear for each corner. Then quiz yourself on it before you drive.</dd></div>
-    <div><dt>Find the last few tenths</dt><dd>It adds up your best run through every corner. That’s a lap you’ve already driven, just not all at once.</dd></div>
-    <div><dt>Get consistent</dt><dd>See the mistake you repeat most across a whole run, like braking early or getting on the gas late, and what it costs per lap.</dd></div>
-    <div><dt>Check you’re improving</dt><dd>Your average and best lap for every session, so you know if practice is working.</dd></div>
-    <div><dt>Get ready for a race</dt><dd>Work out fuel, stints and pit stops from your own laps.</dd></div>
-    <div><dt>Practice away from the rig</dt><dd>Your phone keeps your laps, so you can study on the couch, even with no signal.</dd></div>
+    <div><dt>Learn a new track</dt><dd>Every brake point, slowest speed and gear, then a quiz before you drive.</dd></div>
+    <div><dt>Find the last few tenths</dt><dd>Your best run through every corner, added up. You’ve already driven that lap, just not all at once.</dd></div>
+    <div><dt>Get consistent</dt><dd>The mistake you repeat most, and what it costs you per lap.</dd></div>
+    <div><dt>Check you’re improving</dt><dd>Your average and best lap for every session.</dd></div>
+    <div><dt>Get ready for a race</dt><dd>Fuel, stints and pit stops worked out from your own laps.</dd></div>
+    <div><dt>Practice away from the rig</dt><dd>Your laps are on your phone, even with no signal.</dd></div>
   </dl>
 </div></section>
 <section class="join" id="join"><div class="in">
@@ -60,8 +61,8 @@
 </div></section>
 <section class="name" id="friends"><div class="in">
   <div><h2>Bring your friends, if you want</h2>
-  <p>Everything above works on your own. Add a friend and you can race their best lap too, and see who’s fastest through each corner.</p>
-  <p>The fastest driver’s mark goes on the corner until somebody beats them. That’s the name: in Mexico, a rancher’s fierro is their branding iron, and it says who owns what.</p></div>
+  <p>It all works on your own. Add a friend and you can race their best lap and see who’s fastest through each corner.</p>
+  <p>The fastest driver’s mark stays on the corner until somebody beats them. In Mexico, a rancher’s fierro is their branding iron. It says who owns what.</p></div>
   <div><label for="nm">Try your name</label><input id="nm" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Phoenix"><div class="irons" id="irons"></div></div>
 </div></section>
 <section class="games" id="games"><div class="in">
@@ -70,10 +71,7 @@
     <thead><tr><td></td><th scope="col">Le Mans Ultimate</th><th scope="col">ACC</th><th scope="col">Assetto Corsa</th></tr></thead>
     <tbody>
     <tr><th scope="row">Setup</th><td>Turn on one game setting</td><td>None</td><td>None</td></tr>
-    <tr><th scope="row">Laps, live gap and voice</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-    <tr><th scope="row">Corner advice and replay</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-    <tr><th scope="row">Sector times</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
-    <tr><th scope="row">Fuel, tire heat and pressure</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+    <tr><th scope="row">Laps, live gap, voice, corner advice, sectors, fuel and tires</th><td>Yes</td><td>Yes</td><td>Yes</td></tr>
     <tr><th scope="row">Virtual energy and tire wear</th><td>Yes</td><td>No</td><td>No</td></tr>
     <tr><th scope="row">Track edges on the map</th><td>Built in</td><td>Drive two mapping laps</td><td>Read from the track’s files</td></tr>
     </tbody></table></div>
@@ -81,9 +79,8 @@
 <section class="faq"><div class="in">
   <h2>Good to know</h2>
   <div>
-  <details><summary>How do I get it?</summary><p class="rel">Select Download for Windows on your PC. It works on Windows 10 and 11.</p><p class="pre">It’s in private testing with a small group right now, so there’s no public download yet. The demo is open to anyone.</p></details>
-  <details><summary>Will it slow my game down?</summary><p>It runs at a lower priority than your game, so the game and your wheel go first. If your wheel shakes or the game stutters, turn on Wheel Safe. The voice and overlay shut off and your PC only records. Your phone still shows everything.</p></details>
-  <details><summary>Do I need a team?</summary><p>No. It’s built for one driver getting faster. Friends are optional.</p></details>
+  <details><summary>How do I get it?</summary><p class="rel">Select Download for Windows on your PC. It works on Windows 10 and 11.</p><p class="pre">It’s in private testing, so there’s no public download yet. If Phoenix sent you a tester link, open it on your PC.</p></details>
+  <details><summary>Will it slow my game down?</summary><p>Your game and wheel always go first. If the wheel still shakes or the game stutters, turn on Wheel Safe. Your PC then only records, and your phone shows the rest.</p></details>
   <details><summary>Where do my laps go?</summary><p>They stay on your PC. If you connect your phone, your best laps and a summary of your practice go online in a private space that only your code opens. Friends see them only if you invite them.</p></details>
   <details><summary>Can it coach me while I drive?</summary><p>Yes. After each corner your engineer tells you how much time you lost and why. You can pick who it is, or turn the voice off.</p></details>
   <details><summary>Does it work with iRacing, F1 or on a console?</summary><p>Not yet. It works with Le Mans Ultimate, Assetto Corsa Competizione and Assetto Corsa on a Windows PC.</p></details>
@@ -93,10 +90,10 @@
 <footer class="end field"><div class="in">
   <h2>Go find it</h2>
   <p class="rel" style="margin-top:18px">Download it, do a few laps, and see which corner to work on first.</p>
-  <p class="pre" style="margin-top:18px">Fierro Vector is in private testing with a small group, so there’s no download yet. The demo is open to anyone.</p>
+  <p class="pre" style="margin-top:18px">It’s in private testing right now. The demo is open to anyone.</p>
   <a class="btn rel" href="download/Fierro-Vector.zip" download>Download for Windows</a><a class="btn pre" href="app/demo/">Try the demo</a>
   <p class="fine">Made in San Antonio, Texas. The laps at Circuit of the Americas are simulated and the drivers are made up. The corner at Fuji Speedway is a real lap. Fierro Vector is independent. It isn’t made or endorsed by the makers of the games, cars or tracks it works with, and their names belong to them.</p>
 </div></footer>
-<script src="irons.js?v=22"></script><script src="site.js?v=22"></script>
+<script src="irons.js?v=24"></script><script src="site.js?v=24"></script>
 </body>
 </html>
