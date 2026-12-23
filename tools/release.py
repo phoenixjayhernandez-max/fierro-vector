@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = sys.argv[1]
 with zipfile.ZipFile(src) as z:
     names = z.namelist()
-    bad = [n for n in names if "/data/" in n or "/starter/" in n or n.endswith(("team.json", "publisher.json", "config.json", ".pwlap", ".pwtrack"))]
+    bad = [n for n in names if "/data/" in n or "/starter/" in n or n.endswith(("team.json", "publisher.json", "config.json", ".pwlap", ".pwtrack", "private_engineers.py"))]
     if bad: sys.exit("Stop: this zip has private files in it: " + ", ".join(bad))
     for need in ("START.bat", "START-OVERLAY.bat", "app.py", "READ ME FIRST.txt"):
         if "Fierro Vector/" + need not in names: sys.exit("Stop: %s is missing." % need)
