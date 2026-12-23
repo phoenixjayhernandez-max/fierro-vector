@@ -17,7 +17,9 @@ function holdCode(){if(DEMO)return;if(iOS&&!standalone){document.querySelector("
 {const c=readHash();if(c&&c!==code){if(code){laps=[];people={};me="";for(const k of["laps","people","me","seen","dirty","pin"])ls.del(k);pin="";seen=null}code=c;ls.set("code",c)}}
 let installEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(view==="me"&&code&&me)draw()});
 const COLORS=["#b98aff","#62b0ff","#ff7a70","#4fd18b","#f3c94f","#ff9ad5","#5fd9d4","#ff9f55"];
-const INK={"#b98aff":"#5426b0","#62b0ff":"#0f4aa8","#ff7a70":"#a81c0d","#4fd18b":"#075c31","#f3c94f":"#6b4300","#ff9ad5":"#a01062","#5fd9d4":"#00595f","#ff9f55":"#16130c"},inkOf=c=>INK[c]||"#16130c";
+const inkOf=c=>`var(--p${Math.max(0,COLORS.indexOf(c))})`;
+// a picture can't read the page's colors, so it gets the light ones written in
+const LIGHT={"ink": "#0b1238", "tag": "#9ab6ff", "p0": "#5426b0", "p1": "#0f4aa8", "p2": "#a81c0d", "p3": "#075c31", "p4": "#6b4300", "p5": "#a01062", "p6": "#00595f", "p7": "#0b1238"},flat=s=>s.replace(/var\(--(\w+)\)/g,(_,k)=>LIGHT[k]);
 const nm=d=>people[d]?.name||d,col=d=>inkOf(tone(d)),brandOf=(d,w)=>iron(nm(d),people[d]?.iron??irony(d),col(d),w),tone=d=>{
   if(COLORS.includes(people[d]?.color))return people[d].color; // else the next color nobody picked
   const taken=Object.values(people).map(p=>p.color),free=COLORS.filter(c=>!taken.includes(c)),left=[...new Set(laps.map(l=>l.driver).concat(Object.keys(people),d))].filter(x=>!COLORS.includes(people[x]?.color)).sort();
@@ -110,20 +112,20 @@ function mapSVG(g,o={}){
   const x0=Math.min(...g.x),x1=Math.max(...g.x),z0=Math.min(...g.z),z1=Math.max(...g.z),turn=(z1-z0)>(x1-x0)*1.1,E=o.pad??44;
   const W=turn?z1-z0:x1-x0,H=turn?x1-x0:z1-z0,k=Math.min(600/W,400/H),at=(g,i)=>{const a=g.x[i]-x0,b=g.z[i]-z0;return turn?[b*k+E,(H-a)*k+E]:[a*k+E,b*k+E]},P=i=>at(g,i);
   const pts=(a,b,st=4)=>{let d="";for(let i=a;i<=b;i+=st){const p=P(i%N);d+=(d?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)}return d},line=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
-  let s=line(pts(0,N)+"Z","#16130c",o.w||(o.focus?9:15));
+  let s=line(pts(0,N)+"Z","var(--ink)",o.w||(o.focus?9:15));
   if(o.col){let run=null,c0="";for(let i=0;i<=N;i+=4){const c=i<N?o.col(i):"";if(c!==c0){if(run!==null&&c0)s+=line(pts(run,i),c0,o.thin?7:9);run=i;c0=c}}}
-  if(o.focus)s+=line(pts(o.focus.from,o.focus.to),"#16130c",21)+line(pts(o.focus.from,o.focus.to),"#ffc814",7);
-  const q=P(0),v=P(6),n=Math.hypot(v[0]-q[0],v[1]-q[1])||1,nx=-(v[1]-q[1])/n*17,ny=(v[0]-q[0])/n*17;if(!o.bare)s+=`<path d="M${q[0]-nx} ${q[1]-ny}L${q[0]+nx} ${q[1]+ny}" stroke="#16130c" stroke-width="5"/>`;
+  if(o.focus)s+=line(pts(o.focus.from,o.focus.to),"var(--ink)",21)+line(pts(o.focus.from,o.focus.to),"var(--tag)",7);
+  const q=P(0),v=P(6),n=Math.hypot(v[0]-q[0],v[1]-q[1])||1,nx=-(v[1]-q[1])/n*17,ny=(v[0]-q[0])/n*17;if(!o.bare)s+=`<path d="M${q[0]-nx} ${q[1]-ny}L${q[0]+nx} ${q[1]+ny}" stroke="var(--ink)" stroke-width="5"/>`;
   (o.zones||[]).forEach((z,j)=>{if(o.only!=null&&o.only!==j)return;const p=P(z.i);
-    s+=o.irons?`<g class="cn" role="button" tabindex="0" data-c="${j}" aria-pressed="${j===pickC}" aria-label="Corner ${j+1}, ${esc(nm(o.irons[j]))}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle class="ring" r="36"/><g transform="translate(-26 -26) scale(.52)">${brandOf(o.irons[j],9).replace("<svg",'<svg width="100" height="100"').replace(/stroke="#\w+"/,j===pickC?'stroke="#ffc814"':"$&")}</g></g>`
-    :`<circle cx="${p[0]}" cy="${p[1]}" r="19" fill="#16130c"/><text x="${p[0]}" y="${p[1]+8}" text-anchor="middle" font-size="24" fill="#ffc814">${o.names?o.names[j]:j+1}</text>`});
-  if(!o.bare)s+=`<g id="dot2" visibility="hidden"><circle r="17" fill="#ffc814" stroke="${o.c2||"#16130c"}" stroke-width="7"/></g><g id="dot" visibility="hidden"><circle r="17" fill="${o.c1||"#16130c"}" stroke="#fff" stroke-width="4"/></g>`;
+    s+=o.irons?`<g class="cn" role="button" tabindex="0" data-c="${j}" aria-pressed="${j===pickC}" aria-label="Corner ${j+1}, ${esc(nm(o.irons[j]))}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle class="ring" r="36"/><g transform="translate(-26 -26) scale(.52)">${brandOf(o.irons[j],9).replace("<svg",'<svg width="100" height="100"').replace(/stroke="var[^"]*"/,j===pickC?'stroke="var(--tag)"':"$&")}</g></g>`
+    :`<circle cx="${p[0]}" cy="${p[1]}" r="19" fill="var(--ink)"/><text x="${p[0]}" y="${p[1]+8}" text-anchor="middle" font-size="24" fill="var(--tag)">${o.names?o.names[j]:j+1}</text>`});
+  if(!o.bare)s+=`<g id="dot2" visibility="hidden"><circle r="17" fill="var(--tag)" stroke="${o.c2||"var(--ink)"}" stroke-width="7"/></g><g id="dot" visibility="hidden"><circle r="17" fill="${o.c1||"var(--ink)"}" stroke="var(--bone)" stroke-width="4"/></g>`;
   mapSVG.P=P;mapSVG.at=at;return`${o.bare?"":'<div class="map">'}<svg viewBox="0 0 ${(W*k+E*2).toFixed(0)} ${(H*k+E*2).toFixed(0)}" ${o.irons?'aria-label="Track map with the driver who holds each corner"':'role="img" aria-label="Track map"'}>${s}</svg>${o.bare?"":"</div>"}`;
 }
 function chart(title,series,h,unit){
   let lo=Math.min(...series.flatMap(s=>s.v)),hi=Math.max(...series.flatMap(s=>s.v));if(unit==="s"){lo=Math.min(lo,0);hi=Math.max(hi,0)}const Y=v=>6+(h-12)*(1-(v-lo)/((hi-lo)||1));
   const lab=v=>unit==="s"?(v>0?"+":"")+v.toFixed(2):Math.round(v);
-  return`<div class="row sm mu"><span>${title}</span><span class="num">${lab(lo)} to ${lab(hi)}${unit==="s"?" s":unit}</span></div><svg class="ch" viewBox="0 0 600 ${h}" preserveAspectRatio="none" style="height:${h*.66}px;margin-bottom:16px" role="img" aria-label="${title}">${unit==="s"?`<line x1="0" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="#8c8a7e" stroke-dasharray="5 5"/>`:""}${series.map(s=>`<path d="${s.v.filter((_,i)=>i%2===0).map((v,i)=>(i?"L":"M")+(i/N*1200).toFixed(1)+" "+Y(v).toFixed(1)).join("")}" fill="none" stroke="${s.c}" stroke-width="2.600" vector-effect="non-scaling-stroke"/>`).join("")}<line class="cur" y1="0" y2="${h}" x1="-9" x2="-9" stroke="#16130c" vector-effect="non-scaling-stroke"/></svg>`;
+  return`<div class="row sm mu"><span>${title}</span><span class="num">${lab(lo)} to ${lab(hi)}${unit==="s"?" s":unit}</span></div><svg class="ch" viewBox="0 0 600 ${h}" preserveAspectRatio="none" style="height:${h*.66}px;margin-bottom:16px" role="img" aria-label="${title}">${unit==="s"?`<line x1="0" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--edge)" stroke-dasharray="5 5"/>`:""}${series.map(s=>`<path d="${s.v.filter((_,i)=>i%2===0).map((v,i)=>(i?"L":"M")+(i/N*1200).toFixed(1)+" "+Y(v).toFixed(1)).join("")}" fill="none" stroke="${s.c}" stroke-width="2.600" vector-effect="non-scaling-stroke"/>`).join("")}<line class="cur" y1="0" y2="${h}" x1="-9" x2="-9" stroke="var(--ink)" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function scrub(say,on){stopRace();const r=$("#sc");if(!r)return;scrub.on=on;const go=()=>{const i=+r.value,p=mapSVG.P(i),d=$("#dot");d.setAttribute("transform",`translate(${p[0]} ${p[1]})`);d.setAttribute("visibility","visible");scrub.on?.(i);document.querySelectorAll(".cur").forEach(c=>{c.setAttribute("x1",i/N*600);c.setAttribute("x2",i/N*600)});$("#rd").textContent=say(i)};r.oninput=go;go();document.querySelectorAll("svg.ch").forEach(c=>{const mv=e=>{const b=c.getBoundingClientRect();r.value=Math.max(0,Math.min(N-1,Math.round((e.clientX-b.left)/b.width*N)));go()};c.onpointerdown=e=>{mv(e);c.onpointermove=mv};c.onpointerup=c.onpointercancel=()=>{c.onpointermove=null}})}
 
@@ -224,8 +226,8 @@ function team(){
       if(o.L.length>1){have+=o.n(me);all+=o.C.length}
       const x=nextUp(o);if(x&&(!top||x.gap<top.gap))top={...x,T,o}}
     const el=$("#nx1");if(!el)return;
-    if(!top){el.innerHTML=all?`<div class="next">${brandOf(me,6).replace(/stroke="#\w+"/,'stroke="currentColor"')}<span><h3>Every corner is yours</h3><p>All ${all} of them. Go defend them.</p></span></div>`:`<p style="margin:0 0 4px">Once a teammate drives the same track as you, this shows the next corner you can take.</p>`;return}
-    el.innerHTML=`<button class="next">${brandOf(top.c.d,6).replace(/stroke="#\w+"/,'stroke="currentColor"')}<span><h3>Take Corner ${top.c.j+1} from ${esc(nm(top.c.d))}</h3><p>${esc(shortTrack(top.T.track))}. You're ${gapS(top.gap)}s away.</p></span></button><p style="margin:10px 0 0">You hold <b>${have} of ${all}</b> corners.</p>`;
+    if(!top){el.innerHTML=all?`<div class="next">${brandOf(me,6).replace(/stroke="var[^"]*"/,'stroke="currentColor"')}<span><h3>Every corner is yours</h3><p>All ${all} of them. Go defend them.</p></span></div>`:`<p style="margin:0 0 4px">Once a teammate drives the same track as you, this shows the next corner you can take.</p>`;return}
+    el.innerHTML=`<button class="next">${brandOf(top.c.d,6).replace(/stroke="var[^"]*"/,'stroke="currentColor"')}<span><h3>Take Corner ${top.c.j+1} from ${esc(nm(top.c.d))}</h3><p>${esc(shortTrack(top.T.track))}. You're ${gapS(top.gap)}s away.</p></span></button><p style="margin:10px 0 0">You hold <b>${have} of ${all}</b> corners.</p>`;
     $(".next").onclick=()=>open(top.T.game+"|"+top.T.track,top.c.j)})();
 }
 function ownView(o){
@@ -244,9 +246,9 @@ function ownView(o){
 }
 async function shareMap(o,names){ // a square picture for the group chat
   const S=1080,c=document.createElement("canvas");c.width=c.height=S;const x=c.getContext("2d"),was=pickC;pickC=-1;
-  const raw0=mapSVG(o.g,{zones:o.Z,irons:o.C.map(k=>k.d)}),[,W,H]=raw0.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number),svg=raw0.replace(/^<div class="map">|<\/div>$/g,"").replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="${Math.round(1400*H/W)}"'.replace("${Math.round(1400*H/W)}",Math.round(1400*H/W))).replace(/class="ring"/g,'fill="#ffc814"');pickC=was;
-  const load=s=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src="data:image/svg+xml,"+encodeURIComponent(s)});
-  try{await document.fonts.load('90px "Changa One"');x.fillStyle="#ffc814";x.fillRect(0,0,S,S);x.fillStyle="#16130c";
+  const raw0=mapSVG(o.g,{zones:o.Z,irons:o.C.map(k=>k.d)}),[,W,H]=raw0.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number),svg=raw0.replace(/^<div class="map">|<\/div>$/g,"").replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="${Math.round(1400*H/W)}"'.replace("${Math.round(1400*H/W)}",Math.round(1400*H/W))).replace(/class="ring"/g,'fill="#9ab6ff"');pickC=was;
+  const load=s=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src="data:image/svg+xml,"+encodeURIComponent(flat(s))});
+  try{await document.fonts.load('90px "Changa One"');x.fillStyle="#9ab6ff";x.fillRect(0,0,S,S);x.fillStyle="#0b1238";
     let z=92;const t=shortTrack(o.T.track);do{x.font=`${z}px "Changa One"`;z-=4}while(x.measureText(t).width>960);x.fillText(t,60,132);
     const k=Math.min(980/W,650/H);x.drawImage(await load(svg),(S-W*k)/2,165+(650-H*k)/2,W*k,H*k);
     let px=60;for(const d of names.slice(0,4)){x.drawImage(await load(brandOf(d,8).replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"')),px,842,84,84);x.font='60px "Changa One"';x.fillText(o.n(d),px+98,906);x.font='34px "Changa One"';x.fillText(nm(d).slice(0,11),px,968);px+=250}
@@ -280,10 +282,11 @@ function meView(){
   M.innerHTML=profile(me)+`<button class="wide" id="ed" style="margin-top:0">Edit profile</button>
   ${others.length?`<h2>Teammates</h2>${others.map(d=>`<button class="who" data-d="${esc(d)}">${face(d,44)}<span><b>${esc(nm(d))}</b><br><span class="mu sm">${esc(people[d]?people[d].focus||people[d].car||"On the team":"Hasn't made an account yet")}</span></span></button>`).join("")}`:""}
   <h2>Invite a teammate</h2><div><p class="mu">Send this link to a teammate. It signs their phone in to the team, so only send it to people you race with.</p><button class="p wide" id="inv">Share invite link</button><input id="invt" readonly hidden aria-label="Invite link" style="margin-top:10px"></div>
+  <h2>Look</h2><div class="seg" role="group" aria-label="Look">${["Auto","Light","Dark"].map(x=>`<button data-look="${x.toLowerCase()}" aria-pressed="${x.toLowerCase()===look.now()}">${x}</button>`).join("")}</div><p class="mu sm">Auto follows your phone.</p>
   <h2>Account</h2><div><p><b>${n?"Fierro Vector linked":"Waiting for your first lap"}</b><br><span class="mu sm">${n?`${n} best ${n===1?"lap":"laps"} from "${esc(me)}" on your PC`:`Drive a clean lap as "${esc(me)}" on your PC`}</span></p>
   <details style="margin:0"><summary>Change PIN</summary><form id="cp"><label for="c0">Current PIN</label><input id="c0" ${PIN}><label for="c1">New PIN, 4 to 8 numbers</label><input id="c1" ${PIN}><p class="sm bad" id="cpe" role="alert"></p><button class="wide">Change PIN</button></form></details>
   <button id="sw" class="wide">Sign out</button><button id="out" class="wide">Leave the team on this phone</button><p class="mu sm">Neither one deletes your account or laps.</p></div>`;
-  bindProfile();$("#ed").onclick=()=>{editing=true;draw();scrollTo(0,0)};
+  bindProfile();document.querySelectorAll("[data-look]").forEach(b=>b.onclick=()=>{look.set(b.dataset.look);document.querySelectorAll("[data-look]").forEach(x=>x.setAttribute("aria-pressed",x===b))});$("#ed").onclick=()=>{editing=true;draw();scrollTo(0,0)};
   document.querySelectorAll(".who").forEach(b=>b.onclick=()=>{prof=b.dataset.d;draw();scrollTo(0,0)});
   const unsent=async b=>{const r=await pushMe();if(r===true||b.dataset.sure)return false;b.dataset.sure="1";b.textContent="Changes not shared yet. Tap again to lose them";return true};
   $("#sw").onclick=async e=>{if(await unsent(e.target))return;for(const k of["dirty","me","pin"])ls.del(k);me=pin="";await pullPeople();draw();scrollTo(0,0)};
@@ -300,7 +303,7 @@ function mineHere(){const p=mine(),g=p.goals?.[sel.track],others=Object.keys(peo
   return`<form class="sect" id="gf"><h3>Your notes for this track</h3><label for="gl">Goal lap time</label><input id="gl" autocomplete="off" placeholder="1:50.000" value="${g?fmt(g):""}"><label for="gn">Notes</label><textarea id="gn" rows="3" maxlength="500" placeholder="What to remember next time">${esc(p.notes?.[sel.track]||"")}</textarea><p class="sm bad" id="ge" role="alert"></p><button class="p wide">Save</button>${others.map(d=>`<p style="margin-top:14px"><b style="color:${col(d)}">${esc(nm(d))}</b><br>${esc(people[d].notes[sel.track])}</p>`).join("")}</form>`}
 function bindHere(){$("#gf").onsubmit=async e=>{e.preventDefault();const v=$("#gl").value.trim(),t=v?parseT(v):null;if(v&&!t){$("#ge").textContent="Write the time like 1:50.000";$("#gl").focus();return}$("#ge").textContent="";const goals={...mine().goals},notes={...mine().notes},n=$("#gn").value.trim();if(t)goals[sel.track]=t;else delete goals[sel.track];if(n)notes[sel.track]=n;else delete notes[sel.track];toast(savedMsg(await saveMe({goals,notes})))}}
 function lapView(g){
-  M.innerHTML=`<div class="field">${pickTrack()}<div style="margin-top:12px">${pickLap("sa","Lap","a")}</div>${mapSVG(g,{zones:g.zones,c1:col(byId(sel.a).driver)})}${readout}</div><div class="row" style="margin-top:16px"><button id="go">Race a teammate</button></div><div class="sect"><h3 style="margin-bottom:12px">Pedals and speed</h3>${chart("Speed",[{v:g.spd.map(v=>v*.621371),c:"#16130c"}],150," mph")}${chart("Throttle (green) and brake (red)",[{v:g.thr.map(v=>v*100),c:"#0a6b3a"},{v:g.brk.map(v=>v*100),c:"#b3200f"}],110,"%")}</div>`+mineHere();
+  M.innerHTML=`<div class="field">${pickTrack()}<div style="margin-top:12px">${pickLap("sa","Lap","a")}</div>${mapSVG(g,{zones:g.zones,c1:col(byId(sel.a).driver)})}${readout}</div><div class="row" style="margin-top:16px"><button id="go">Race a teammate</button></div><div class="sect"><h3 style="margin-bottom:12px">Pedals and speed</h3>${chart("Speed",[{v:g.spd.map(v=>v*.621371),c:"var(--ink)"}],150," mph")}${chart("Throttle (green) and brake (red)",[{v:g.thr.map(v=>v*100),c:"var(--gr)"},{v:g.brk.map(v=>v*100),c:"var(--rd)"}],110,"%")}</div>`+mineHere();
   bind();bindHere();$("#go").onclick=()=>{view="cmp";draw();scrollTo(0,0)};scrub(i=>`${mph(g.spd[i])} mph, ${ord(g.gear[i])} gear, throttle ${Math.round(g.thr[i]*100)}%, brake ${Math.round(g.brk[i]*100)}%`);
 }
 function cmpView(a,b){
@@ -308,13 +311,13 @@ function cmpView(a,b){
   if(!b){M.innerHTML=`<div class="field">${pickTrack()}${mapSVG(a,{zones:a.zones})}</div><h2>Only one lap here</h2><p class="mu">You need a second lap at this track, in another car or from a teammate.</p>`;bind();return}
   const who=A.driver===B.driver?"the other lap":nm(B.driver),df=a.t.map((t,i)=>t-b.t[i]);
   const ls2=b.zones.map((z,j)=>({j,...why(a,b,z)})).filter(x=>x.loss>.03).sort((x,y)=>y.loss-x.loss).slice(0,5);
-  const cA=col(A.driver),cB=A.driver===B.driver?"#7a7668":col(B.driver);
+  const cA=col(A.driver),cB=A.driver===B.driver?"var(--alt)":col(B.driver);
   M.innerHTML=`<div class="field">${pickTrack()}<div class="two">${pickLap("sa","You",'a')}${pickLap("sb","Against","b")}</div>
-  ${mapSVG(b,{zones:b.zones,c1:cA,c2:cB,col:i=>{const d=df[Math.min(N-1,i+18)]-df[Math.max(0,i-18)];return d>.015?"#ff6a4d":d<-.015?"#6fe0a0":""}})}
+  ${mapSVG(b,{zones:b.zones,c1:cA,c2:cB,col:i=>{const d=df[Math.min(N-1,i+18)]-df[Math.max(0,i-18)];return d>.015?"var(--lose)":d<-.015?"var(--gain)":""}})}
   <div class="race"><button class="p" id="play">Race it</button><p id="rd" class="num"></p></div><input type="range" id="sc" min="0" max="${N-1}" value="${cmpAt||0}" aria-label="Move around the lap">
   <div class="lg"><span><i style="background:${cA};height:14px;width:14px;border-radius:50%"></i>${esc(nm(A.driver))} ${fmt(A.lap_time)}</span><span><i style="border:4px solid ${cB};height:14px;width:14px;border-radius:50%"></i>${esc(nm(B.driver))} ${fmt(B.lap_time)}</span></div><p class="sm">On the track, red is where ${esc(nm(A.driver))} loses time and green is where they gain.</p></div>
   <h2>${A.lap_time>B.lap_time?`${(A.lap_time-B.lap_time).toFixed(3)}s to find`:"Where time is still lost"}</h2>${ls2.length?ls2.map(x=>`<button class="loss" data-z="${x.j}"><span class="zn">${x.j+1}</span><span><b>${x.head}</b>${x.w.length?`<br><span class="mu sm">${esc(x.w[0][0].toUpperCase()+x.w.join(", ").slice(1))}</span>`:""}</span><span class="num bad" style="font-size:20px">+${x.loss.toFixed(2)}s</span></button>`).join(""):`<p class="mu">This lap doesn't lose much to ${esc(who)} at any one corner.</p>`}
-  <div class="sect"><h3 style="margin-bottom:12px">Side by side</h3>${chart("Gap (up is time lost)",[{v:df,c:"#16130c"}],100,"s")}${chart("Speed",[{v:b.spd.map(v=>v*.621371),c:cB},{v:a.spd.map(v=>v*.621371),c:cA}],150," mph")}${chart("Brake",[{v:b.brk.map(v=>v*100),c:cB},{v:a.brk.map(v=>v*100),c:cA}],90,"%")}${chart("Throttle",[{v:b.thr.map(v=>v*100),c:cB},{v:a.thr.map(v=>v*100),c:cA}],90,"%")}</div>
+  <div class="sect"><h3 style="margin-bottom:12px">Side by side</h3>${chart("Gap (up is time lost)",[{v:df,c:"var(--ink)"}],100,"s")}${chart("Speed",[{v:b.spd.map(v=>v*.621371),c:cB},{v:a.spd.map(v=>v*.621371),c:cA}],150," mph")}${chart("Brake",[{v:b.brk.map(v=>v*100),c:cB},{v:a.brk.map(v=>v*100),c:cA}],90,"%")}${chart("Throttle",[{v:b.thr.map(v=>v*100),c:cB},{v:a.thr.map(v=>v*100),c:cA}],90,"%")}</div>
   <button class="wide" id="one">See just ${esc(nm(A.driver))}'s lap</button>`;
   // The other car is drawn where it was at the same moment on the clock, like a ghost.
   const at=mapSVG.at,idx=(g,t)=>{let l=0,h=N-1;while(l<h){const m=(l+h)>>1;g.t[m]<t?l=m+1:h=m}return l};
@@ -352,14 +355,14 @@ function cornerSVG(g,R,b,mates){
   for(let i=a;i<=e;i++){L.push(side(i,-1));Q.push(side(i,1));car.push(rot(g.x[i],g.z[i]))}
   const all=L.concat(Q),x0=Math.min(...all.map(p=>p[0])),x1=Math.max(...all.map(p=>p[0])),y0=Math.min(...all.map(p=>p[1])),y1=Math.max(...all.map(p=>p[1])),k=Math.min(200/(x1-x0),290/(y1-y0),2.6),H=(y1-y0)*k+36,ox=(360-(x1-x0)*k)/2,T=q=>[(q[0]-x0)*k+ox,(q[1]-y0)*k+18],f1=v=>v.toFixed(1),pt=q=>T(q).map(f1).join(" ");
   const across=(i,c,w,ext,d)=>{const u=T(side(i,-ext)),v=T(side(i,ext));return`<line x1="${f1(u[0])}" y1="${f1(u[1])}" x2="${f1(v[0])}" y2="${f1(v[1])}" stroke="${c}" stroke-width="${w}"${d?` stroke-dasharray="${d}"`:""}/>`};
-  let o=`<polygon points="${L.concat(Q.slice().reverse()).map(pt).join(" ")}" fill="#cfd1c8"/><polyline points="${L.map(pt).join(" ")}" fill="none" stroke="#8c8a7e" stroke-width="1.5"/><polyline points="${Q.map(pt).join(" ")}" fill="none" stroke="#8c8a7e" stroke-width="1.5"/>`;
-  for(let q=1;q*30.48<b.f.dist-4;q++){const i=Math.round(b.f.mi-q*30.48/m);if(i>a)o+=across(i,"#6d6a5f",1,1,"2 5")}
-  for(let i=a;i<e;i++){const u=T(car[i-a]),v=T(car[i-a+1]),c=g.brk[i]>.1?"#b3200f":g.thr[i]>.5?"#0a6b3a":"#16130c";o+=`<line x1="${f1(u[0])}" y1="${f1(u[1])}" x2="${f1(v[0])}" y2="${f1(v[1])}" stroke="${c}" stroke-width="${g.brk[i]>.1?3+2*g.brk[i]:2.5}" stroke-linecap="round"/>`}
+  let o=`<polygon points="${L.concat(Q.slice().reverse()).map(pt).join(" ")}" fill="var(--road)"/><polyline points="${L.map(pt).join(" ")}" fill="none" stroke="var(--edge)" stroke-width="1.5"/><polyline points="${Q.map(pt).join(" ")}" fill="none" stroke="var(--edge)" stroke-width="1.5"/>`;
+  for(let q=1;q*30.48<b.f.dist-4;q++){const i=Math.round(b.f.mi-q*30.48/m);if(i>a)o+=across(i,"var(--hint)",1,1,"2 5")}
+  for(let i=a;i<e;i++){const u=T(car[i-a]),v=T(car[i-a+1]),c=g.brk[i]>.1?"var(--rd)":g.thr[i]>.5?"var(--gr)":"var(--ink)";o+=`<line x1="${f1(u[0])}" y1="${f1(u[1])}" x2="${f1(v[0])}" y2="${f1(v[1])}" stroke="${c}" stroke-width="${g.brk[i]>.1?3+2*g.brk[i]:2.5}" stroke-linecap="round"/>`}
   for(const t of mates)if(t.i>a&&t.i<e)o+=across(t.i,t.c,3,1.12);
-  o+=across(b.f.brake,"#b3200f",4,1.12);
-  const marks=[[b.f.brake,"Brake","#b3200f",`${mph(b.f.entry)} mph`],[b.f.mi,`${mph(b.f.min)} mph`,"#16130c",`${ord(b.f.gear)} gear`]];
-  if(b.f.thr!==null&&b.f.thr<=e&&b.f.thrDist>18)marks.push([b.f.thr,"Gas","#0a6b3a",""]);
-  const pm=T(rot(g.x[b.f.mi],g.z[b.f.mi]));o+=`<circle cx="${f1(pm[0])}" cy="${f1(pm[1])}" r="6" fill="#ffc814" stroke="#16130c" stroke-width="2"/>`;
+  o+=across(b.f.brake,"var(--rd)",4,1.12);
+  const marks=[[b.f.brake,"Brake","var(--rd)",`${mph(b.f.entry)} mph`],[b.f.mi,`${mph(b.f.min)} mph`,"var(--ink)",`${ord(b.f.gear)} gear`]];
+  if(b.f.thr!==null&&b.f.thr<=e&&b.f.thrDist>18)marks.push([b.f.thr,"Gas","var(--gr)",""]);
+  const pm=T(rot(g.x[b.f.mi],g.z[b.f.mi]));o+=`<circle cx="${f1(pm[0])}" cy="${f1(pm[1])}" r="6" fill="var(--tag)" stroke="var(--ink)" stroke-width="2"/>`;
   // Labels sit beside the road, on whichever side has clear space.
   const pts=[];for(let i=0;i<L.length;i+=2)pts.push(T(L[i]),T(Q[i]),T(car[i]));const used=[];
   for(const[i,t,c,u]of marks){const w=Math.max(t.length*8,u.length*6.5)+6,h=u?30:17;let best=null;const p=T(rot(g.x[i],g.z[i]));
@@ -367,7 +370,7 @@ function cornerSVG(g,R,b,mates){
       if(B[0]<2||B[2]>358||B[1]<0||B[3]>H)continue;if(pts.some(z=>z[0]>B[0]-5&&z[0]<B[2]+5&&z[1]>B[1]-4&&z[1]<B[3]+4)||used.some(z=>z[0]<B[2]&&z[2]>B[0]&&z[1]<B[3]&&z[3]>B[1]))continue;
       const d=Math.hypot(cx-p[0],cy-p[1]);if(!best||d<best.d)best={d,B,cx,cy}}
     if(!best)continue;used.push(best.B);const ex=Math.max(best.B[0],Math.min(best.B[2],p[0])),ey=Math.max(best.B[1],Math.min(best.B[3],p[1]));
-    o+=`<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="${c}" stroke-width="1" stroke-opacity=".5"/><text x="${f1(best.cx)}" y="${f1(best.B[1]+14)}" text-anchor="middle" font-size="15" fill="${c}">${t}</text>${u?`<text x="${f1(best.cx)}" y="${f1(best.B[1]+28)}" text-anchor="middle" font-size="13" fill="#56544a">${u}</text>`:""}`}
+    o+=`<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="${c}" stroke-width="1" stroke-opacity=".5"/><text x="${f1(best.cx)}" y="${f1(best.B[1]+14)}" text-anchor="middle" font-size="15" fill="${c}">${t}</text>${u?`<text x="${f1(best.cx)}" y="${f1(best.B[1]+28)}" text-anchor="middle" font-size="13" fill="var(--soot)">${u}</text>`:""}`}
   return`<svg viewBox="0 0 360 ${H.toFixed(0)}" role="img" aria-label="Close-up of corner ${b.j+1}. Brake at ${mph(b.f.entry)} mph, ${ft(b.f.dist)} feet before the slowest point.">${o}</svg>`;
 }
 async function brakeView(g,withMap){
@@ -378,8 +381,8 @@ async function brakeView(g,withMap){
   const on=new Set();B.forEach(b=>{for(let i=b.f.brake;i<=b.off;i++)on.add(i)});
   const cards=B.map(b=>{const near=M2.map((x,n)=>{const f=facts(x.g,b.z);return f.brake===null?null:{i:f.brake,c:col(x.l.driver),n:nm(x.l.driver),d:(f.brake-b.f.brake)*g.L/N}}).filter(Boolean);
     return`<div class="bc"><div class="row"><h3>Corner ${b.j+1}</h3><span class="mu sm">Brakes ${ft(b.f.dist)} ft out</span></div>${R?cornerSVG(g,R,b,near):""}<div class="st"><div><b>${mph(b.f.entry)}</b><span>mph, ${ord(g.gear[Math.max(0,b.f.brake-1)])} gear</span></div><div><b>${Math.round(b.mx*100)}%</b><span>peak pedal</span></div><div><b>${ft((b.off-b.f.brake+1)*g.L/N)}</b><span>ft on brakes</span></div></div>${near.map(x=>`<p class="sm mate"><i style="background:${x.c}"></i><span>${esc(x.n)} brakes ${Math.abs(x.d)<5?"at about the same spot":ft(Math.abs(x.d))+" ft "+(x.d>0?"later":"earlier")}</span></p>`).join("")}</div>`}).join("");
-  M.innerHTML=withMap(mapSVG(g,{zones:B.map(b=>g.zones[b.j]),names:B.map(b=>b.j+1),col:i=>{for(let k=0;k<6;k++)if(on.has(i+k))return"#ffc814";return""}}))+`<div id="bp"><p class="mu" style="margin:16px 0">Yellow on the map is where ${esc(nm(l.driver))} is on the brakes. Feet are counted back from the slowest point.</p>
-  <div class="lg" style="margin-bottom:18px"><span><i style="background:#b3200f"></i>braking</span><span><i style="background:#16130c"></i>coasting</span><span><i style="background:#0a6b3a"></i>on the gas</span><span class="mu">Dashed lines are 100 ft apart</span></div><div class="bg">${cards||`<p class="mu">No real braking on this lap.</p>`}</div></div>`;
+  M.innerHTML=withMap(mapSVG(g,{zones:B.map(b=>g.zones[b.j]),names:B.map(b=>b.j+1),col:i=>{for(let k=0;k<6;k++)if(on.has(i+k))return"var(--tag)";return""}}))+`<div id="bp"><p class="mu" style="margin:16px 0">Blue on the map is where ${esc(nm(l.driver))} is on the brakes. Feet are counted back from the slowest point.</p>
+  <div class="lg" style="margin-bottom:18px"><span><i style="background:var(--rd)"></i>braking</span><span><i style="background:var(--ink)"></i>coasting</span><span><i style="background:var(--gr)"></i>on the gas</span><span class="mu">Dashed lines are 100 ft apart</span></div><div class="bg">${cards||`<p class="mu">No real braking on this lap.</p>`}</div></div>`;
   bind();bindModes(g);
 }
 let mode="brake";
