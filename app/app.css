@@ -69,3 +69,6 @@ nav button{border:0;border-radius:0;background:none;display:flex;flex-direction:
 #toast{position:fixed;left:18px;right:18px;bottom:calc(76px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:var(--ink);color:var(--bone);border-radius:8px;font-weight:500;padding:13px 16px;text-align:center;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .2s,visibility .2s;z-index:9}#toast.on{opacity:1;visibility:visible}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:359px){.trk{grid-template-columns:minmax(0,1fr)}.shape{display:none}#sync{font-size:12px}h1{font-size:15px}.nums b{font-size:18px}}
+/* first screen */
+.hi{padding-top:28px;padding-bottom:26px}.hi svg{width:132px;height:70px;color:var(--acc)}.hi h2{font-size:30px;margin:18px 0 8px;letter-spacing:-.03em}.hi p{color:var(--soot);max-width:44ch;margin:0}
+.or{text-align:center;color:var(--soot);margin:20px 0 8px}.btn.mid{justify-content:center;text-decoration:none;color:inherit;margin-top:0}.how{padding-left:20px;margin:0 0 8px}.how li{margin:6px 0}

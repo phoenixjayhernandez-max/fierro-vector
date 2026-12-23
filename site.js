@@ -1,7 +1,7 @@
 "use strict";
 (async()=>{
   const lb=document.querySelector("#look"),isD=()=>look.apply(look.now()),ll=()=>lb.textContent=isD()?"Light":"Dark";lb.onclick=()=>{look.set(isD()?"light":"dark");ll()};ll();
-  const $=s=>document.querySelector(s),D=await fetch("hero.json?v=16").then(r=>r.json());
+  const $=s=>document.querySelector(s),D=await fetch("hero.json?v=18").then(r=>r.json());
   const mark={Sam:[0,"var(--sam)"],Riley:[3,"var(--riley)"],Jordan:[5,"var(--jordan)"],Alex:[1,"var(--alex)"]},st=(d,w)=>iron(d,mark[d][0],"currentColor",w);
   // who holds each corner
   $("#cs").innerHTML=D.corners.map((c,i)=>`<g class="cn" role="button" tabindex="0" data-i="${i}" aria-pressed="false" aria-label="Corner ${i+1}, held by ${c.r[0][0]}" style="color:${mark[c.r[0][0]][1]}" transform="translate(${c.p[0]} ${c.p[1]})"><circle class="halo" r="30"/><circle class="ring" r="24"/><g transform="translate(-15.5 -15.5) scale(.31)" color="var(--mark)">${st(c.r[0][0],8).replace("<svg",'<svg width="100" height="100"')}</g></g>`).join("");

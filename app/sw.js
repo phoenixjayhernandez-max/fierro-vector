@@ -1,5 +1,5 @@
 // Fierro Vector: network first, saved copy when offline. Only touches its own cache.
-const C="fierro-19",F=["./","app.css?v=19","app.js?v=19","../irons.js?v=19","../theme.js?v=19","manifest.webmanifest","icon-192.png","../fonts/archivo.woff2"];
+const C="fierro-20",F=["./","app.css?v=20","app.js?v=20","../irons.js?v=20","../theme.js?v=20","manifest.webmanifest","icon-192.png","../fonts/archivo.woff2"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("fierro-")&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{if(e.request.method!=="GET"||new URL(e.request.url).origin!==location.origin)return;
