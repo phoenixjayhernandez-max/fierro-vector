@@ -1,7 +1,7 @@
 """Writes app/index.html and app/demo/index.html from one template, so they can't drift apart.  python3 tools/build.py
 Raise V after any change to the app, so browsers don't mix old and new files."""
 import os,re
-V=27
+V=28
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)),".."))
 LOGO=re.search(r"const LOGO='(.*?)'",open("irons.js").read()).group(1)
 ICON=dict(home='<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',team='<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c.7-4 3-5.500 6.500-5.500s5.800 1.500 6.500 5.500M16 4.800a3.500 3.500 0 010 6.400M18 14.800c2 .7 3.200 2.300 3.600 5.200"/>',cmp='<path d="M5 21V4h13l-3 4.500 3 4.500H5"/>',study='<path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/>',me='<circle cx="12" cy="8" r="4.500"/><path d="M4 21c1-5 4-6.500 8-6.500s7 1.500 8 6.500"/>')
@@ -9,14 +9,14 @@ NAMES=dict(home="Home",study="Study",cmp="Race",team="Team",me="Me")
 def page(demo):
     nav="".join(f'<button data-v="{k}"><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[k]}</svg>{NAMES[k]}</button>' for k in NAMES)
     return f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8">{'<base href="../">' if demo else ''}
+<html lang="en"{' class="lock"' if demo else ''}><head><meta charset="utf-8">{'<base href="../">' if demo else ''}
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fierro Vector{' demo' if demo else ''}</title>
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1f35c9"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Fierro Vector">
 {'' if demo else '<link rel="manifest" href="manifest.webmanifest">'}<link rel="icon" href="../icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png">
-<script src="../theme.js?v={V}"></script>
+{'<style>.lock body{visibility:hidden}</style><script src="../gate.js?v='+str(V)+'"></script>' if demo else ''}<script src="../theme.js?v={V}"></script>
 <link rel="stylesheet" href="app.css?v={V}">{f'<link rel="stylesheet" href="demo/tour.css?v={V}">' if demo else ''}</head><body>
 <header><h1>{LOGO}Fierro Vector</h1><span id="sync" role="status"></span></header>
 <main id="m"></main>

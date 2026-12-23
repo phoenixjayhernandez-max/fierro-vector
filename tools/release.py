@@ -17,4 +17,7 @@ p = ROOT + "/index.html"
 s = open(p, encoding="utf-8").read().replace('data-released="no"', 'data-released="yes"')
 s = re.sub(r'<!-- Private testing:.*?-->\n<meta name="robots" content="noindex">\n', "", s, flags=re.S)
 open(p, "w", encoding="utf-8").write(s)
+g = ROOT + "/gate.js"
+t = open(g, encoding="utf-8").read().replace("OPEN=false", "OPEN=true")
+open(g, "w", encoding="utf-8").write(t)      # the front page and demo open to everyone
 print("Released. Check the page, then push.")

@@ -165,11 +165,11 @@ async function draw(){
 }
 function noLoad(){M.innerHTML=`<div class="field">${pickTrack()}</div><h2>This lap didn't load</h2><p class="mu">${navigator.onLine?"Try again in a moment.":"You're offline and this lap isn't saved on your phone yet."}</p><button id="again">Try again</button>`;bind();$("#again").onclick=draw}
 function askCode(){
-  M.innerHTML=`<div class="field hi">${LOGO}<h2>Find your lost time</h2><p>See which corners cost you the most, learn how to fix them, and check that you're getting faster. For Le Mans Ultimate, ACC and Assetto Corsa.</p></div>
+  M.innerHTML=`<div class="field hi">${LOGO}${ls.get("tester")?`<h2>Find your lost time</h2><p>See which corners cost you the most, learn how to fix them, and check that you're getting faster. For Le Mans Ultimate, ACC and Assetto Corsa.</p>`:`<h2>Private testing</h2><p>Fierro Vector isn't out yet. If you're a tester, sign in with the code on your PC.</p>`}</div>
   <h2>Sign in</h2><p class="mu">Your laps come from Fierro Vector on your PC, so that's where you start.</p><ol class="how"><li>On your PC, open Fierro Vector and select <b>Connect your phone</b>.</li><li>Scan the code with this phone's camera.</li><li>Choose a PIN.</li></ol>
   <details${typed||draw.err?" open":""}><summary>I have a link instead</summary><form id="cf"><label for="ci">Your link</label><input id="ci" autocomplete="off" autocapitalize="off" spellcheck="false" required value="${esc(typed)}"><p id="ce" class="sm bad" role="alert">${esc(draw.err||"")}</p><button class="p wide">Connect</button></form></details>
   <details><summary>I'm joining a friend</summary><p class="mu">Open the invite link they send you, on this phone. Then pick your driver name and choose a PIN.</p></details>
-  <p class="or">Just looking?</p><a class="btn wide mid" href="demo/">Try the demo</a>`;
+  ${ls.get("tester")?`<p class="or">Just looking?</p><a class="btn wide mid" href="demo/">Try the demo</a>`:""}`;
   $("#cf").onsubmit=async e=>{e.preventDefault();typed=$("#ci").value.trim();let v=typed;const m=v.match(/#code=([^\s&]+)(?:&me=([^\s&]+))?/);if(m)try{v=decodeURIComponent(m[1]);if(m[2]){as=str0(decodeURIComponent(m[2]));ls.set("as",as)}}catch(x){}v=v.replace(/^"|"$/g,"");$("#ce").textContent="Checking…";code=v;if(await sync(true)){ls.set("code",v);typed="";holdCode();draw()}};
 }
 function askWho(){

@@ -1,7 +1,7 @@
 "use strict";
 (async()=>{
   const lb=document.querySelector("#look"),isD=()=>look.apply(look.now()),ll=()=>lb.textContent=isD()?"Light":"Dark";lb.onclick=()=>{look.set(isD()?"light":"dark");ll()};ll();
-  const $=s=>document.querySelector(s),D=await fetch("hero.json?v=24").then(r=>r.json());
+  const $=s=>document.querySelector(s),D=await fetch("hero.json?v=25").then(r=>r.json());
   // the corners that cost this driver the most, worst three in red
   for(let k=0;k<20;k++)D.corners.forEach((a,i)=>D.corners.slice(i+1).forEach(b=>{const x=b.p[0]-a.p[0],y=b.p[1]-a.p[1],d=Math.hypot(x,y)||1,g=(58-d)/2;if(g>0){a.p=[a.p[0]-x/d*g,a.p[1]-y/d*g];b.p=[b.p[0]+x/d*g,b.p[1]+y/d*g]}})); // badges never overlap
   $("#cs").innerHTML=D.corners.filter(c=>c.seg).map(c=>`<path class="hot" d="M${c.seg.map(p=>p.join(" ")).join("L")}"/>`).join("")+D.corners.map((c,i)=>`<g class="cn" role="button" tabindex="0" data-i="${i}" aria-pressed="false" aria-label="${c.n}, costs ${c.lost.toFixed(2)} seconds" transform="translate(${c.p[0]} ${c.p[1]})"><circle class="halo" r="30"/><circle class="ring" r="23"/><text y="6" text-anchor="middle">${c.n}</text></g>`).join("");
