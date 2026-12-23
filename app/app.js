@@ -1,20 +1,25 @@
 "use strict";
-// Fierro Vector on the phone. Reads the team's best laps that the PC app uploads. Read only.
+// Fierro Vector on the phone. Shows one driver what to work on, from the laps and practice summary their PC uploads.
+// Friends who share the same space show up in Team.
 const API="https://lpedwlvhaqjpeimgpbzx.supabase.co/rest/v1/rpc/",KEY="sb_publishable_jrEOVDLKlOaqmJ_Kut4SSQ_iNoaDcuz";
 const $=q=>document.querySelector(q),M=$("#m");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 // The demo (demo/) keeps everything in memory, so it can never touch a real sign-in on the same phone.
 const DEMO=window.FV_DEMO,mem=DEMO?{...DEMO.start}:{};const ls=DEMO?{get:k=>mem[k]??null,set(k,v){mem[k]=v},del(k){delete mem[k]}}:{get(k){try{return localStorage.getItem("fv-"+k)}catch(e){return mem[k]??null}},set(k,v){mem[k]=v;try{localStorage.setItem("fv-"+k,v)}catch(e){}},del(k){delete mem[k];try{localStorage.removeItem("fv-"+k)}catch(e){}}};
+const str0=v=>typeof v==="string"?v.trim().slice(0,30):"";
 const J=(s,d)=>{try{return JSON.parse(s)??d}catch(e){return d}};
-let code=ls.get("code"),laps=J(ls.get("laps"),[]),people=J(ls.get("people"),{}),me=ls.get("me")||"",pin=ls.get("pin")||"",prof="",editing=false,want="",view="team",sel={track:"",a:"",b:"",s:""},pickC=null,zi=0,q=null,round=null,run=0,typed="";
+let code=ls.get("code"),laps=J(ls.get("laps"),[]),people=J(ls.get("people"),{}),me=ls.get("me")||"",pin=ls.get("pin")||"",prof="",editing=false,want="",view="home",sel={track:"",a:"",b:"",s:""},pickC=null,zi=0,q=null,round=null,run=0,typed="";
 let seen=J(ls.get("seen"),null);
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,iOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
-const readHash=()=>{if(DEMO||!location.hash.startsWith("#code="))return"";try{return decodeURIComponent(location.hash.slice(6)).trim()}catch(e){return""}};
+const readHash=()=>{if(DEMO||!location.hash.startsWith("#code="))return{};const o={};for(const p of location.hash.slice(1).split("&")){const i=p.indexOf("=");try{o[p.slice(0,i)]=decodeURIComponent(p.slice(i+1)).trim()}catch(e){}}return o};
+const linkOf=(c,d)=>"#code="+encodeURIComponent(c)+(d?"&me="+encodeURIComponent(d):"");
 const inviteURL=()=>DEMO?location.origin+location.pathname:location.origin+location.pathname+"#code="+encodeURIComponent(code);
 // An iPhone gives a Home Screen app its own empty storage. Leaving the code in the address (and dropping the
 // manifest, whose start page would replace it) lets the Home Screen copy open already connected.
-function holdCode(){if(DEMO)return;if(iOS&&!standalone){document.querySelector("link[rel=manifest]")?.remove();if(code)history.replaceState(null,"","#code="+encodeURIComponent(code))}else if(location.hash)history.replaceState(null,"",location.pathname)}
-{const c=readHash();if(c&&c!==code){if(code){laps=[];people={};me="";for(const k of["laps","people","me","seen","dirty","pin"])ls.del(k);pin="";seen=null}code=c;ls.set("code",c)}}
+function holdCode(){if(DEMO)return;if(iOS&&!standalone){document.querySelector("link[rel=manifest]")?.remove();if(code)history.replaceState(null,"",linkOf(code,me||as))}else if(location.hash)history.replaceState(null,"",location.pathname)}
+// Your PC's code carries your driver name, so a phone that scans it only has to choose a PIN.
+let as=str0(ls.get("as")),synced=false;
+{const h=readHash(),c=h.code;if(c&&h.me){as=str0(h.me);ls.set("as",as)}if(c&&c!==code){if(code){laps=[];people={};me="";for(const k of["laps","people","me","seen","dirty","pin"])ls.del(k);pin="";seen=null}code=c;ls.set("code",c)}}
 let installEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(view==="me"&&code&&me)draw()});
 const COLORS=["#b98aff","#62b0ff","#ff7a70","#4fd18b","#f3c94f","#ff9ad5","#5fd9d4","#ff9f55"];
 const inkOf=c=>`var(--p${Math.max(0,COLORS.indexOf(c))})`;
@@ -26,13 +31,14 @@ const nm=d=>people[d]?.name||d,col=d=>inkOf(tone(d)),brandOf=(d,w)=>iron(nm(d),p
   const f=free.length?free:COLORS;return f[left.indexOf(d)%f.length]};
 const mine=()=>people[me]||{};
 const str=(v,n)=>typeof v==="string"?v.slice(0,n):"";
-function clean(d){d=d&&typeof d==="object"?d:{};const o={name:str(d.name,30),color:str(d.color,9),car:str(d.car,40),wheel:str(d.wheel,40),focus:str(d.focus,200),num:/^\d{1,3}$/.test(d.num)?d.num:"",iron:Number.isInteger(d.iron)&&d.iron>=0&&d.iron<8?d.iron:undefined,photo:typeof d.photo==="string"&&d.photo.length<40000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.photo)?d.photo:"",goals:{},notes:{},quiz:{}};
+function clean(d){d=d&&typeof d==="object"?d:{};const o={name:str(d.name,30),color:str(d.color,9),car:str(d.car,40),wheel:str(d.wheel,40),focus:str(d.focus,200),num:/^\d{1,3}$/.test(d.num)?d.num:"",iron:Number.isInteger(d.iron)&&d.iron>=0&&d.iron<8?d.iron:undefined,photo:typeof d.photo==="string"&&d.photo.length<40000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d.photo)?d.photo:"",goals:{},notes:{},quiz:{},plan:{}};
+  for(const[k,v]of Object.entries(d.plan||{}).slice(0,60))if(v&&typeof v==="object"&&typeof v.n==="string"&&[v.d,v.from,v.at].every(Number.isFinite))o.plan[k]={n:v.n.slice(0,40),d:v.d,from:v.from,at:v.at};
   for(const[k,v]of Object.entries(d.quiz||{}).slice(0,60))if(Number.isInteger(v)&&v>=0&&v<=10)o.quiz[k]=v;
   for(const[k,v]of Object.entries(d.goals||{}).slice(0,60))if(typeof v==="number"&&isFinite(v))o.goals[k]=v;for(const[k,v]of Object.entries(d.notes||{}).slice(0,60))if(typeof v==="string")o.notes[k]=v.slice(0,500);return o}
 async function saveMe(ch){people[me]=clean({...mine(),...ch});ls.set("people",JSON.stringify(people));ls.set("dirty","1");return pushMe()}
-// true = the team has it, false = couldn't reach the server, "pin" = this phone's PIN no longer fits the account
+// true = saved online, false = couldn't reach the server, "pin" = this phone's PIN no longer fits the account
 async function pushMe(){if(!me||ls.get("dirty")!=="1")return true;const b=JSON.stringify(mine());try{const r=await rpc("ps_member_save",{p_code:code,p_driver:me,p_pin:pin,p_data:mine()});if(r.status!=="ok")return"pin";if(JSON.stringify(mine())===b)ls.del("dirty");return true}catch(e){return false}}
-const savedMsg=r=>r===true?"Saved":r==="pin"?"Saved on this phone only. Your PIN changed, so sign out and back in.":"Saved on this phone. The team sees it once it syncs.";
+const savedMsg=r=>r===true?"Saved":r==="pin"?"Saved on this phone only. Your PIN changed, so sign out and back in.":"Saved on this phone. It syncs once you have signal.";
 const face=(d,z)=>{const p=people[d]||{};return p.photo?`<img class="face" src="${p.photo}" alt="" style="width:${z}px;height:${z}px">`:`<span class="face" style="width:${z}px;height:${z}px">${brandOf(d,z<50?8:6)}</span>`};
 async function pullPeople(){try{const r=await rpc("ps_member_list",{p_code:code}),o={};for(const m of r)o[m.driver]=clean(m.data);if(me&&ls.get("dirty")==="1"&&people[me])o[me]=people[me];const ch=JSON.stringify(o)!==JSON.stringify(people);people=o;ls.set("people",JSON.stringify(o));return ch}catch(e){return false}}
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2600)}
@@ -56,7 +62,15 @@ const idb=DEMO?Promise.resolve(null):new Promise(res=>{try{const r=indexedDB.ope
 const store=async(op,...a)=>{const d=await idb;if(!d)return;return new Promise(res=>{try{const r=d.transaction("laps",op==="get"||op==="getAllKeys"?"readonly":"readwrite").objectStore("laps")[op](...a);r.onsuccess=()=>res(r.result);r.onerror=()=>res()}catch(e){res()}})};
 const cache=new Map();
 async function raw(l){const k=l.id+"|"+l.rev;let b=await store("get",k);if(!b){b=await rpc("ps_sync_get",{p_code:code,p_id:l.id});if(!b)throw new Error("gone");await store("put",b,k)}return b}
+const lasts={},told={};
+// Corner names come from the PC when it knows this track, so T5 is T5 on every screen. Otherwise corners count up.
+function names(g){const C=told[sel.track],o=g.zones.map((z,j)=>{const m=z.i/N*g.L,c=C?.map(c=>[Math.abs(c.d-m),c.n]).sort((a,b)=>a[0]-b[0])[0];return c&&c[0]<90?c[1]:null});
+  const ok=o.every(Boolean)&&new Set(o).size===o.length;return{full:g.zones.map((z,j)=>ok?o[j]:"Corner "+(j+1)),short:g.zones.map((z,j)=>ok&&/^T\d+[A-Z]?$/i.test(o[j])?o[j].slice(1):j+1)}}
+const mineOn=t=>best().find(T=>T.game+"|"+T.track===t)?.d[me];
+async function practice(t){const l=mineOn(t);if(!l)return null;const g=await load(l),p=g.meta.practice;if(!p||!Array.isArray(p.corners))return null;told[t]=p.corners;
+  if(p.last?.ch?.d?.length>50&&lasts[t]?.of!==l.id+l.rev)lasts[t]={...l,id:"last:"+l.id,of:l.id+l.rev,lap_time:p.last.lap_time,last:1};return p}
 async function load(l){
+  if(l.last){const k=l.id+"|"+l.rev;if(!cache.has(k)){const g=await load(laps.find(x=>"last:"+x.id===l.id)),p=g.meta.practice.last;cache.set(k,prep({meta:{...g.meta,practice:null,lap_time:p.lap_time},ch:p.ch}))}return cache.get(k)}
   const k=l.id+"|"+l.rev;if(cache.has(k))return cache.get(k);
   const b=await raw(l),u=Uint8Array.from(atob(b.replace(/\s/g,"")),c=>c.charCodeAt(0));
   const o=JSON.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
@@ -96,15 +110,16 @@ function facts(g,z){
 
 const best=()=>{const o={};for(const l of laps){const T=o[l.game+"|"+l.track]??={track:l.track,game:l.game,d:{}};const c=T.d[l.driver];if(!c||l.lap_time<c.lap_time)T.d[l.driver]=l}
   return Object.values(o).map(T=>({...T,rows:Object.values(T.d).sort((a,b)=>a.lap_time-b.lap_time)}))};
-const key=l=>l.game+"|"+l.track,byId=i=>laps.find(l=>l.id===i),onTrack=()=>laps.filter(l=>key(l)===sel.track).sort((a,b)=>a.lap_time-b.lap_time);
-function fix(){ // keep the picks valid: A = your lap, B = the fastest other driver's
-  if(!laps.length)return;if(!laps.some(l=>key(l)===sel.track))sel.track=key(laps[laps.length-1]);
-  const on=onTrack();
-  if(!on.some(l=>l.id===sel.a))sel.a=(on.find(l=>l.driver===me)||on[0]).id;
-  if(!on.some(l=>l.id===sel.s))sel.s=on[0].id;
-  if(!on.some(l=>l.id===sel.b)||sel.b===sel.a)sel.b=(on.find(l=>l.id!==sel.a&&l.driver!==byId(sel.a).driver)||on.find(l=>l.id!==sel.a)||{id:""}).id;
+const key=l=>l.game+"|"+l.track,byId=i=>laps.find(l=>l.id===i)||Object.values(lasts).find(l=>l.id===i),onTrack=()=>laps.concat(lasts[sel.track]||[]).filter(l=>key(l)===sel.track).sort((a,b)=>a.lap_time-b.lap_time);
+const friends=()=>[...new Set(laps.map(l=>l.driver).concat(Object.keys(people)))].filter(d=>d!==me).sort();
+function fix(){ // keep the picks valid: race your last clean lap against your best, or your best against the fastest friend's
+  if(!laps.length)return;if(!laps.some(l=>key(l)===sel.track))sel.track=key(laps.filter(l=>l.driver===me).pop()||laps[laps.length-1]);
+  const on=onTrack(),my=mineOn(sel.track),z=lasts[sel.track];
+  if(!on.some(l=>l.id===sel.a))sel.a=(z||my||on[0]).id;
+  if(!on.some(l=>l.id===sel.s))sel.s=(my||on[0]).id;
+  if(!on.some(l=>l.id===sel.b)||sel.b===sel.a)sel.b=(sel.a===z?.id&&my||on.find(l=>l.id!==sel.a&&l.driver!==byId(sel.a).driver)||on.find(l=>l.id!==sel.a)||{id:""}).id;
 }
-const lapName=l=>`${nm(l.driver)} ${fmt(l.lap_time)} · ${car(l.car)}`;
+const lapName=l=>`${l.driver===me?l.last?"Your last lap":"Your best":nm(l.driver)}, ${fmt(l.lap_time)}, ${car(l.car)}`;
 const pickTrack=()=>`<div><select id="st" aria-label="Track">${best().map(T=>{const k=T.game+"|"+T.track;return`<option value="${esc(k)}"${k===sel.track?" selected":""}>${esc(shortTrack(T.track))}</option>`}).join("")}</select></div>`;
 const pickLap=(id,lab,w)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-w="${w}">${onTrack().map(l=>`<option value="${esc(l.id)}"${l.id===sel[w]?" selected":""}>${esc(lapName(l))}</option>`).join("")}</select></div>`;
 
@@ -129,18 +144,19 @@ function chart(title,series,h,unit){
 }
 function scrub(say,on){stopRace();const r=$("#sc");if(!r)return;scrub.on=on;const go=()=>{const i=+r.value,p=mapSVG.P(i),d=$("#dot");d.setAttribute("transform",`translate(${p[0]} ${p[1]})`);d.setAttribute("visibility","visible");scrub.on?.(i);document.querySelectorAll(".cur").forEach(c=>{c.setAttribute("x1",i/N*600);c.setAttribute("x2",i/N*600)});$("#rd").textContent=say(i)};r.oninput=go;go();document.querySelectorAll("svg.ch").forEach(c=>{const mv=e=>{const b=c.getBoundingClientRect();r.value=Math.max(0,Math.min(N-1,Math.round((e.clientX-b.left)/b.width*N)));go()};c.onpointerdown=e=>{mv(e);c.onpointermove=mv};c.onpointerup=c.onpointercancel=()=>{c.onpointermove=null}})}
 
-const steps=n=>`<div class="steps" role="img" aria-label="Step ${n} of 3">${[1,2,3].map(i=>`<i${i<=n?' class="on"':""}></i>`).join("")}</div>`;
-let setup=false;
 async function draw(){
-  const id=++run;stopRace();$("#nav").hidden=!code||!me||setup||!!want;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="lap"?"cmp":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="lap"?"cmp":view==="own"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(!code)return askCode();
   if(want)return askPin();
+  if(!me&&as&&!synced){M.innerHTML=`<h2>Connecting</h2><div class="sk" style="height:120px"></div>`;return}
+  if(!me&&as){if(people[as]){want=as;return draw()}return askNew(as)}
   if(!me)return askWho();
-  if(setup)return askInfo();
   if(view==="me")return meView();
-  if(!laps.length){M.innerHTML=`<h2>No laps yet</h2><p class="mu">Open Fierro Vector on your PC, type your name as <b>${esc(me)}</b>, and drive a clean lap. It shows up here about a minute after you're back in the menus.</p><button id="ck">Check again</button>`;$("#ck").onclick=async()=>{await sync();draw()};return}
-  fix();
   if(view==="team")return team();
+  if(!laps.length)return firstLap();
+  if(view==="home")return home(id);
+  try{await practice(sel.track||key(laps.filter(l=>l.driver===me).pop()||laps[0]))}catch(e){}if(id!==run)return;
+  fix();
   if(view==="own"){M.innerHTML=`<div class="field">${pickTrack()}<div class="sk" style="height:300px;margin-top:14px"></div></div>`;try{const o=await holders(sel.track);if(id===run)ownView(o)}catch(e){if(id===run)noLoad()}return}
   M.innerHTML=`<div class="field"><div class="sk" style="height:52px"></div><div class="sk" style="height:300px;margin-top:14px"></div></div>`;
   try{const a=await load(byId(view==="study"?sel.s:sel.a)),b=view==="cmp"&&sel.b?await load(byId(sel.b)):null;if(id!==run)return;
@@ -149,31 +165,31 @@ async function draw(){
 }
 function noLoad(){M.innerHTML=`<div class="field">${pickTrack()}</div><h2>This lap didn't load</h2><p class="mu">${navigator.onLine?"Try again in a moment.":"You're offline and this lap isn't saved on your phone yet."}</p><button id="again">Try again</button>`;bind();$("#again").onclick=draw}
 function askCode(){
-  M.innerHTML=`<div class="field hi">${LOGO}<h2>Own every corner</h2><p>See who's fastest through each corner, race their lap, and learn where to brake. For Le Mans Ultimate, ACC and Assetto Corsa.</p></div>
-  <h2>Join your team</h2><p class="mu">Got an invite link? Just open it on this phone. Or paste it here.</p><form id="cf"><label for="ci">Invite link or team code</label><input id="ci" autocomplete="off" autocapitalize="off" spellcheck="false" required value="${esc(typed)}"><p id="ce" class="sm bad" role="alert">${esc(draw.err||"")}</p><button class="p wide">Join team</button></form>
-  <p class="or">No team yet?</p><a class="btn wide mid" href="demo/">Try the demo</a>
-  <details><summary>Where do I get a link?</summary><p class="mu">From a teammate: in this app, they open Me and share the invite. From your PC: open Fierro Vector, go to Team, and press Copy phone link.</p></details>
-  <details><summary>How does signing in work?</summary><ol class="how"><li>Your team's link gets you in the door.</li><li>You pick your name, the same one you use on your PC, so your laps are already there.</li><li>You choose a PIN of 4 to 8 numbers. You need it to sign in on another phone.</li></ol><p class="mu">There's no email and no password.</p></details>`;
-  $("#cf").onsubmit=async e=>{e.preventDefault();typed=$("#ci").value.trim();let v=typed;const m=v.match(/#code=([^\s&]+)/);if(m)try{v=decodeURIComponent(m[1])}catch(x){}v=v.replace(/^"|"$/g,"");$("#ce").textContent="Checking…";code=v;if(await sync(true)){ls.set("code",v);typed="";holdCode();draw()}};
+  M.innerHTML=`<div class="field hi">${LOGO}<h2>Find your lost time</h2><p>See which corners cost you the most, learn how to fix them, and check that you're getting faster. For Le Mans Ultimate, ACC and Assetto Corsa.</p></div>
+  <h2>Sign in</h2><p class="mu">Your laps come from Fierro Vector on your PC, so that's where you start.</p><ol class="how"><li>On your PC, open Fierro Vector and select <b>Connect your phone</b>.</li><li>Scan the code with this phone's camera.</li><li>Choose a PIN.</li></ol>
+  <details${typed||draw.err?" open":""}><summary>I have a link instead</summary><form id="cf"><label for="ci">Your link</label><input id="ci" autocomplete="off" autocapitalize="off" spellcheck="false" required value="${esc(typed)}"><p id="ce" class="sm bad" role="alert">${esc(draw.err||"")}</p><button class="p wide">Connect</button></form></details>
+  <details><summary>I'm joining a friend</summary><p class="mu">Open the invite link they send you, on this phone. Then pick your driver name and choose a PIN.</p></details>
+  <p class="or">Just looking?</p><a class="btn wide mid" href="demo/">Try the demo</a>`;
+  $("#cf").onsubmit=async e=>{e.preventDefault();typed=$("#ci").value.trim();let v=typed;const m=v.match(/#code=([^\s&]+)(?:&me=([^\s&]+))?/);if(m)try{v=decodeURIComponent(m[1]);if(m[2]){as=str0(decodeURIComponent(m[2]));ls.set("as",as)}}catch(x){}v=v.replace(/^"|"$/g,"");$("#ce").textContent="Checking…";code=v;if(await sync(true)){ls.set("code",v);typed="";holdCode();draw()}};
 }
 function askWho(){
   const ds=[...new Set(laps.map(l=>l.driver).concat(Object.keys(people)))].sort();
-  M.innerHTML=`${steps(2)}<h2>Which driver are you?</h2><p class="mu">Pick the name you use in Fierro Vector on your PC. That links your laps to this phone.</p>${ds.map(d=>{const n=laps.filter(l=>l.driver===d).length;return`<button class="who" data-d="${esc(d)}">${face(d,44)}<span><b>${esc(nm(d))}</b>${nm(d)!==d?` <span class="mu sm">${esc(d)} on the PC</span>`:""}<br><span class="mu sm">${people[d]?"Has an account, needs the PIN":n?n+(n===1?" lap":" laps")+" uploaded, no account yet":"No laps yet"}</span></span></button>`}).join("")}
+  M.innerHTML=`<h2>Which driver are you?</h2><p class="mu">Pick the name you use in Fierro Vector on your PC. That links your laps to this phone.</p>${ds.map(d=>{const n=laps.filter(l=>l.driver===d).length;return`<button class="who" data-d="${esc(d)}">${face(d,44)}<span><b>${esc(nm(d))}</b>${nm(d)!==d?` <span class="mu sm">${esc(d)} on the PC</span>`:""}<br><span class="mu sm">${people[d]?"Signed up. Needs the PIN":n?`Tracks with a lap: ${n}`:"No laps yet"}</span></span></button>`}).join("")}
   <details${ds.length?"":" open"}><summary>I'm not on the list</summary><form id="wf" style="margin-top:8px"><label for="wn">Your name in Fierro Vector</label><input id="wn" maxlength="30" required autocomplete="off"><p class="mu sm">Type it exactly as it is on your PC, capitals too. Your laps link up once you drive.</p><button class="wide">Use this name</button></form></details>`;
-  const go=d=>{if(people[d]){want=d;draw();scrollTo(0,0);return}enter(d,true)};
+  const go=d=>{if(people[d]){want=d;draw();scrollTo(0,0);return}as=d;draw();scrollTo(0,0)};
   document.querySelectorAll(".who").forEach(b=>b.onclick=()=>go(b.dataset.d));$("#wf").onsubmit=e=>{e.preventDefault();const v=$("#wn").value.trim();if(v)go(v)};
 }
-function enter(d,fresh){me=d;want="";ls.set("me",d);sel.a=sel.b="";setup=fresh;prof="";editing=false;view="team";draw();scrollTo(0,0)}
+function enter(d){me=d;want=as="";ls.del("as");ls.set("me",d);sel={track:"",a:"",b:"",s:""};prof="";editing=false;view="home";holdCode();draw();scrollTo(0,0)}
 const PIN='inputmode="numeric" pattern="[0-9]{4,8}" minlength="4" maxlength="8" autocomplete="off" type="password" required';
-const pinErr=st=>st==="locked"?"Too many wrong tries. Wait 15 minutes, then try again.":"That PIN isn't right.";
+const pinErr=st=>st==="locked"?"Too many tries. Wait 15 minutes, then try again.":"That PIN doesn't match. Try again.";
 function askPin(){const d=want;
-  M.innerHTML=`<h2>Sign in</h2><div class="hero">${face(d,56)}<h3>${esc(nm(d))}</h3></div><form id="lf"><label for="lp">Your PIN</label><input id="lp" ${PIN}><p class="sm bad" id="le" role="alert"></p><button class="p wide">Sign in</button></form><button class="wide" id="lb">Back</button><p class="mu sm">Forgot it? Ask whoever runs the team to reset it. Your laps aren't affected.</p>`;
-  $("#lb").onclick=()=>{want="";draw()};
-  $("#lf").onsubmit=async e=>{e.preventDefault();const v=$("#lp").value;$("#le").textContent="Checking…";try{const r=await rpc("ps_member_login",{p_code:code,p_driver:d,p_pin:v});if(r.status==="ok"||r.status==="none"){pin=v;ls.set("pin",v);enter(d,r.status==="none");pushMe()}else{$("#le").textContent=pinErr(r.status);$("#lp").select()}}catch(x){$("#le").textContent="Couldn't reach the team. Check your signal and try again."}};
+  M.innerHTML=`<h2>Sign in</h2><div class="hero">${face(d,56)}<h3>${esc(nm(d))}</h3></div><form id="lf"><label for="lp">Your PIN</label><input id="lp" ${PIN}><p class="sm bad" id="le" role="alert"></p><button class="p wide">Sign in</button></form><button class="wide" id="lb">Back</button><p class="mu sm">Forgot it? Your laps are safe on your PC. Ask whoever gave you Fierro Vector to reset it.</p>`;
+  $("#lb").onclick=()=>{want=as="";ls.del("as");draw()};
+  $("#lf").onsubmit=async e=>{e.preventDefault();const v=$("#lp").value;$("#le").textContent="Checking…";try{const r=await rpc("ps_member_login",{p_code:code,p_driver:d,p_pin:v});if(r.status==="ok"||r.status==="none"){pin=v;ls.set("pin",v);enter(d);if(r.status==="none")ls.set("dirty","1");pushMe()}else{$("#le").textContent=pinErr(r.status);$("#lp").select()}}catch(x){$("#le").textContent="Unable to connect. Check your signal and try again."}};
 }
 let shot=null;
 const infoFields=()=>{const p=mine();shot=p.photo||"";return`<div style="display:flex;align-items:center;gap:14px"><span id="fp">${face(me,72)}</span><div><label class="btn" for="ph" style="margin:0">${p.photo?"Change photo":"Add a photo"}</label><input id="ph" type="file" accept="image/*" class="vh"></div><button type="button" id="phx"${p.photo?"":" hidden"}>Remove</button></div>
-  <div class="two" style="grid-template-columns:2fr 1fr;margin:0"><div><label for="pn">Name the team sees</label><input id="pn" maxlength="30" required autocomplete="off" value="${esc(p.name||me)}"></div><div><label for="pu">Number</label><input id="pu" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" autocomplete="off" value="${esc(p.num||"")}"></div></div>
+  <div class="two" style="grid-template-columns:2fr 1fr;margin:0"><div><label for="pn">Name your friends see</label><input id="pn" maxlength="30" required autocomplete="off" value="${esc(p.name||me)}"></div><div><label for="pu">Number</label><input id="pu" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" autocomplete="off" value="${esc(p.num||"")}"></div></div>
   <label for="pc">Main car</label><input id="pc" maxlength="40" autocomplete="off" placeholder="Mercedes-AMG GT3" value="${esc(p.car||"")}">
   <label for="pw">Wheel and pedals</label><input id="pw" maxlength="40" autocomplete="off" placeholder="Wheel base, pedals" value="${esc(p.wheel||"")}">
   <label for="pf">What you're working on</label><input id="pf" maxlength="200" autocomplete="off" placeholder="Trail braking into slow corners" value="${esc(p.focus||"")}">
@@ -186,9 +202,54 @@ function bindPhoto(){ // shrink to a small square so it loads fast and drops the
   $("#phx").onclick=()=>{shot="";show()};
   $("#ph").onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const z=Math.min(i.naturalWidth,i.naturalHeight),c=document.createElement("canvas");c.width=c.height=200;c.getContext("2d").drawImage(i,(i.naturalWidth-z)/2,(i.naturalHeight-z)/2,z,z,0,0,200,200);shot=c.toDataURL("image/jpeg",.78);if(shot.length>39000)shot=c.toDataURL("image/jpeg",.5);URL.revokeObjectURL(u);show()};i.onerror=()=>{URL.revokeObjectURL(u);toast("That photo didn't open. Try another one.")};i.src=u};
 }
-function askInfo(){
-  M.innerHTML=`${steps(3)}<h2>Make your account</h2><p class="mu">Your team sees your profile. You need a name and a PIN, and the rest can wait.</p><form id="pf1">${infoFields()}<label for="p1">Pick a PIN, 4 to 8 numbers</label><input id="p1" ${PIN}><p class="mu sm">Only you can change your profile, and the PIN signs you in on another phone. Don't reuse your bank or phone PIN.</p><button class="p wide">Make my account</button></form>`;
-  bindPhoto();$("#pf1").onsubmit=async e=>{e.preventDefault();pin=$("#p1").value;ls.set("pin",pin);const r=await saveMe(readInfo());if(r==="pin"){const d=me;me="";ls.del("me");ls.del("dirty");pin="";ls.del("pin");setup=false;want=d;await pullPeople();draw();toast("That driver already has an account. Sign in with its PIN.");return}setup=false;draw();scrollTo(0,0);toast("You're in. Go take a corner.")};
+function askNew(d){
+  M.innerHTML=`<h2>Hi, ${esc(d)}</h2><p class="mu">Choose a PIN and you're in. You'll use it to sign in on another phone.</p><form id="pf1"><label for="p1">PIN, 4 to 8 numbers</label><input id="p1" ${PIN}><p class="mu sm">Don't reuse your bank or phone PIN. There's no email and no password.</p><p class="sm bad" id="pe" role="alert"></p><button class="p wide">Sign in</button></form><button class="wide" id="nw">I'm not ${esc(d)}</button>`;
+  $("#nw").onclick=()=>{as="";ls.del("as");draw()};
+  $("#pf1").onsubmit=async e=>{e.preventDefault();me=d;pin=$("#p1").value;ls.set("pin",pin);const r=await saveMe({name:d,color:tone(d),iron:irony(d)});if(r==="pin"){me="";ls.del("dirty");pin="";ls.del("pin");await pullPeople();want=d;draw();toast("You already have a PIN. Sign in with it.");return}enter(d)};
+}
+// ---- Home: one driver, one track, what to work on
+const HOW=`<ol class="how"><li><b>Pick one corner.</b> The one at the top costs you the most.</li><li><b>Learn it.</b> Study shows where you brake, how slow you get and which gear.</li><li><b>Drive it, then come back.</b> Your numbers update after every run.</li></ol>`;
+function firstLap(){
+  M.innerHTML=`<h2>Drive your first laps</h2><p class="mu">On your PC, open Fierro Vector as <b>${esc(me)}</b>, start your game and drive. Your first clean lap shows up here about a minute after you stop.</p><p class="mu">After 4 clean laps at a track, this page shows where you lose time.</p><button id="ck">Check again</button><h2>How to use it</h2>${HOW}`;
+  $("#ck").onclick=async()=>{await sync();draw()};
+}
+const LOWER=t=>t[0].toLowerCase()+t.slice(1);
+function todoOf(c){const w=[],b=c.brk==null?0:ft(Math.abs(c.brk)),v=c.min==null?0:mph(c.min),t=c.thr==null?0:ft(c.thr);
+  if(b>=10)w.push(`Brake ${b} ft ${c.brk<0?"later":"earlier"}`);if(v<=-1)w.push(`Carry ${-v} mph more through the middle`);if(t>=10)w.push(`Get on the gas ${t} ft sooner`);return w}
+function runsSVG(R){
+  const W=600,H=170,v=R.flatMap(r=>[r.best,r.avg]),lo=Math.min(...v),hi=Math.max(...v),X=i=>14+i*(W-28)/(R.length-1),Y=t=>16+(H-32)*(1-(t-lo)/((hi-lo)||1)),
+  ln=(k,c,w)=>`<path d="${R.map((r,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(r[k]).toFixed(1)).join("")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>${R.map((r,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(r[k]).toFixed(1)}" r="5" fill="${c}"/>`).join("")}`;
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average and best lap for your last ${R.length} sessions. Average went from ${fmt(R[0].avg)} to ${fmt(R[R.length-1].avg)}.">${ln("avg","var(--edge)",3)}${ln("best","var(--acc)",4)}</svg><div class="lg"><span><i style="background:var(--acc)"></i>Best lap</span><span><i style="background:var(--edge)"></i>Average lap</span><span class="mu">Lower is faster</span></div>`;
+}
+async function home(id){
+  const T=best().filter(t=>t.d[me]);if(!T.length)return firstLap();
+  if(!T.some(t=>t.game+"|"+t.track===sel.track))sel={track:key(laps.filter(l=>l.driver===me).pop()),a:"",b:"",s:""};
+  const pick=`<div><select id="st" aria-label="Track">${T.map(t=>{const k=t.game+"|"+t.track;return`<option value="${esc(k)}"${k===sel.track?" selected":""}>${esc(shortTrack(t.track))}</option>`}).join("")}</select></div>`;
+  M.innerHTML=`<div class="field">${pick}<div class="sk" style="height:280px;margin-top:14px"></div></div>`;
+  const l=mineOn(sel.track);let g,p;try{g=await load(l);p=await practice(sel.track)}catch(e){console.error(e);if(id===run)noLoad();return}
+  if(id!==run)return;
+  const top=p?p.corners.filter(c=>c.lost>=.02).sort((a,b)=>b.lost-a.lost).slice(0,5):[],hot=top.slice(0,3),at=d=>Math.min(N-1,Math.round(d/g.L*N)),plan=mine().plan?.[sel.track],now=plan&&p?.corners.find(c=>Math.abs(c.d-plan.d)<60);
+  const tn=hot.every(c=>/^T\d+[A-Z]?$/i.test(c.n));
+  const map=mapSVG(g,{zones:hot.map(c=>({i:at(c.d)})),names:tn?hot.map(c=>c.n.slice(1)):null,col:i=>hot.some(c=>i>=at(c.a)&&i<=at(c.b))?"var(--lose)":""});
+  const hint=!standalone&&ls.get("nohint")!=="1"?`<div class="fix"><h3>Put this on your Home Screen</h3><p>${iOS?"In Safari, tap Share, then Add to Home Screen.":installEvt?"It opens like a normal app and works with no signal.":"In your browser menu, tap Add to Home screen."}</p><div class="row">${installEvt?`<button class="p" id="ins">Install</button>`:""}<button id="nh">Not now</button></div></div>`:"";
+  const focus=()=>{if(!plan||!now)return"";const fresh=p.at>plan.at,ok=now.lost<=plan.from/2;
+    return`<div class="fix"><h3>Your focus: ${esc(plan.n)}</h3>${fresh?`<p>You were losing <b>${plan.from.toFixed(2)}s</b> here. Now it's <b class="${now.lost<plan.from?"good":"bad"}">${Math.max(0,now.lost).toFixed(2)}s</b>.</p><p>${ok?"That worked. Pick the next one.":now.lost<plan.from?"It's coming down. Stay on it.":"Not yet. Open Study and check your brake point again."}</p>`:`<p>You're losing <b>${plan.from.toFixed(2)}s</b> here. Get it under <b>${(plan.from/2).toFixed(2)}s</b>. This updates after your next run.</p>`}<div class="btns"><button class="p" data-study="${now.d}">Study it</button><button id="pdone">${fresh&&ok?"Done":"Stop"}</button></div></div>`};
+  const c=top.find(x=>!now||x!==now),lead=c?`<div class="lead"><h2>${plan&&now?"Next up: "+esc(c.n):`Work on ${esc(c.n)} first`}</h2><p>You usually lose <b>${c.lost.toFixed(2)}s</b> there against your own best lap.${c.what?` ${esc(c.what)}.`:""}</p>${todoOf(c).length?`<ul>${todoOf(c).map(t=>`<li>${t}</li>`).join("")}</ul>`:""}${c.fix?`<p>${esc(c.fix)}</p>`:""}<div class="btns"><button class="p" data-study="${c.d}">Study this corner</button>${plan&&now?"":`<button id="pset">Make it my focus</button>`}</div></div>`
+    :p?`<div class="lead"><h2>You're consistent here</h2><p>No corner costs you much against your own best lap. To go faster, try something new: brake a little later at one corner and see if it sticks.</p></div>`
+    :`<div class="lead"><h2>A few more laps</h2><p>After 4 clean laps here, this page shows which corners cost you the most. If you already have them, update Fierro Vector on your PC.</p></div>`;
+  const R=p?.runs||[],df=R.length>1?R[0].avg-R[R.length-1].avg:0,ideal=p&&l.lap_time-p.ideal>.02;
+  M.innerHTML=`<div class="field">${pick}${map}<p class="row"><span class="mu">Your best lap</span><b class="num big">${fmt(l.lap_time)}</b></p></div>${focus()}${lead}
+  ${ls.get("how")==="1"?"":`<div class="fix"><h3>How to use this</h3>${HOW}<button id="hk">Got it</button></div>`}
+  ${top.length>1?`<h2>Where your time goes</h2>${top.map((x,j)=>`<button class="loss${tn?" nz":""}" data-study="${x.d}">${tn?"":`<span class="zn">${j+1}</span>`}<span><b>${esc(x.n)}</b>${x.what?`<br><span class="mu sm">${esc(x.what)}</span>`:""}</span><span class="num bad">+${x.lost.toFixed(2)}s</span></button>`).join("")}<p class="mu sm">Typical loss over your last ${p.laps} clean laps, against your own best.${hot.length?" The first "+hot.length+" are red on the map.":""}</p>`:""}
+  ${ideal?`<div class="sect"><h3>The lap you already have in you</h3><p class="num huge">${fmt(p.ideal)}</p><p class="mu">That's your best run through every corner, in one lap. It's ${(l.lap_time-p.ideal).toFixed(2)}s quicker than your best.</p></div>`:""}
+  ${R.length>1?`<div class="sect"><h3>${df>.05?`Your average lap is ${df.toFixed(2)}s quicker`:df<-.05?`Your average lap is ${(-df).toFixed(2)}s slower`:"Your pace is holding steady"}</h3><p class="mu">Over your last ${R.length} sessions here.</p>${runsSVG(R)}</div>`:""}
+  ${hint}`;
+  bind();
+  document.querySelectorAll("[data-study]").forEach(b=>b.onclick=()=>{const d=+b.dataset.study,z=g.zones.map((z,j)=>[Math.abs(z.i-at(d)),j]).sort((a,b)=>a[0]-b[0])[0];zi=z?z[1]:0;sel.s=l.id;mode="guide";q=round=null;view="study";draw();scrollTo(0,0)});
+  if($("#pset"))$("#pset").onclick=async()=>{const r=await saveMe({plan:{...mine().plan,[sel.track]:{n:c.n,d:c.d,from:c.lost,at:p.at}}});draw();scrollTo(0,0);toast(r===true?`${c.n} is your focus`:savedMsg(r))};
+  if($("#pdone"))$("#pdone").onclick=async()=>{const pl={...mine().plan};delete pl[sel.track];await saveMe({plan:pl});draw();scrollTo(0,0)};
+  if($("#hk"))$("#hk").onclick=()=>{ls.set("how","1");draw()};
+  if($("#nh"))$("#nh").onclick=()=>{ls.set("nohint","1");draw()};if($("#ins"))$("#ins").onclick=async()=>{const e=installEvt;installEvt=null;e.prompt();await e.userChoice;draw()};
 }
 // ---- Who holds each corner
 // The fastest lap decides where the corners start and end, then everyone is timed over the same stretch.
@@ -214,30 +275,32 @@ const gapS=v=>v<.0095?v.toFixed(3):v.toFixed(2);
 function nextUp(o){ // the corner you're closest to taking
   return o.C.filter(c=>c.d!==me&&c.r.some(x=>x.d===me)).map(c=>{const m=c.r.find(x=>x.d===me);return{c,m,gap:m.t-c.r[0].t}}).sort((a,b)=>a.gap-b.gap)[0];
 }
+const inviteBox=()=>`<h2>${friends().length?"Invite another friend":"Invite a friend"}</h2><p class="mu">This link signs their phone in here with you. They can see your best laps and what you're working on, so only send it to people you race with.</p><button class="p wide" id="inv">Share invite link</button><input id="invt" readonly hidden aria-label="Invite link" style="margin-top:10px">`;
+function bindInvite(){const b=$("#inv");if(b)b.onclick=async()=>{const u=inviteURL();try{if(navigator.share){await navigator.share({title:"Fierro Vector",text:"Race me on Fierro Vector",url:u});return}}catch(e){if(e.name==="AbortError")return}try{await navigator.clipboard.writeText(u);toast("Invite link copied")}catch(e){const i=$("#invt");i.hidden=false;i.value=u;i.select()}}}
 function team(){
-  const isNew=l=>seen&&!seen.includes(l.id+"|"+l.rev)&&l.driver!==me,id=run;
-  const hint=!standalone&&ls.get("nohint")!=="1"?`<div class="fix"><h3>Put this on your Home Screen</h3><p>${iOS?"In Safari, tap Share, then Add to Home Screen.":installEvt?"Opens like a normal app and works with no signal.":"In your browser menu, tap Add to Home screen."}</p><div class="row">${installEvt?`<button class="p" id="ins">Install</button>`:""}<button id="nh">Not now</button></div></div>`:"";
+  const isNew=l=>seen&&!seen.includes(l.id+"|"+l.rev)&&l.driver!==me,id=run,fr=friends();
+  if(!fr.length||!laps.length){M.innerHTML=`<h2>${fr.length?"No laps yet":"Race your friends"}</h2><p class="mu">You don't need anyone else to use Fierro Vector. If you do race with friends, bring them in and:</p><ul class="how"><li>See who's fastest through each corner.</li><li>Race their best lap on the map.</li><li>Take corners off each other. The fastest driver's mark goes on it.</li></ul>${inviteBox()}`;return bindInvite()}
   const list=best().reverse();
-  M.innerHTML=`<div class="field"><div id="nx1"><div class="sk" style="height:114px"></div></div></div>${hint}<h2>Tracks</h2>`+list.map((T,n)=>{const g=mine().goals?.[T.game+"|"+T.track],my=T.d[me];
-    return`<button class="trk" data-t="${esc(T.game+"|"+T.track)}"><span class="shape" data-n="${n}"></span><span><span class="row"><h3>${esc(shortTrack(T.track))}</h3>${T.rows.some(isNew)?'<span class="new">New lap</span>':""}</span><span class="lb">${T.rows.map((l,i)=>`<span class="dn">${brandOf(l.driver,8)}<b>${esc(nm(l.driver))}</b></span><span class="num">${fmt(l.lap_time)}</span><span class="num mu">${i?"+"+(l.lap_time-T.rows[0].lap_time).toFixed(2):""}</span>`).join("")}</span>${my?g?`<p class="sm ${my.lap_time<=g?"good":"mu"}">${my.lap_time<=g?"Goal of "+fmt(g)+" beaten":(my.lap_time-g).toFixed(3)+"s to your goal of "+fmt(g)}</p>`:"":`<p class="sm mu">You haven't set a lap here yet</p>`}</span></button>`}).join("");
+  M.innerHTML=`<div class="field"><div id="nx1"><div class="sk" style="height:114px"></div></div></div><h2>Tracks</h2>`+list.map((T,n)=>{const g=mine().goals?.[T.game+"|"+T.track],my=T.d[me];
+    return`<button class="trk" data-t="${esc(T.game+"|"+T.track)}"><span class="shape" data-n="${n}"></span><span><span class="row"><h3>${esc(shortTrack(T.track))}</h3>${T.rows.some(isNew)?'<span class="new">New lap</span>':""}</span><span class="lb">${T.rows.map((l,i)=>`<span class="dn">${brandOf(l.driver,8)}<b>${esc(nm(l.driver))}</b></span><span class="num">${fmt(l.lap_time)}</span><span class="num mu">${i?"+"+(l.lap_time-T.rows[0].lap_time).toFixed(2):""}</span>`).join("")}</span>${my?g?`<p class="sm ${my.lap_time<=g?"good":"mu"}">${my.lap_time<=g?"Goal of "+fmt(g)+" beaten":(my.lap_time-g).toFixed(3)+"s to your goal of "+fmt(g)}</p>`:"":`<p class="sm mu">You haven't set a lap here yet</p>`}</span></button>`}).join("")+`<h2>Drivers</h2>${fr.map(d=>`<button class="who" data-d="${esc(d)}">${face(d,44)}<span><b>${esc(nm(d))}</b><br><span class="mu sm">${esc(people[d]?people[d].focus||people[d].car||"Signed in":"Hasn't signed in on a phone yet")}</span></span></button>`).join("")}${inviteBox()}`;bindInvite();
+  document.querySelectorAll(".who").forEach(b=>b.onclick=()=>{prof=b.dataset.d;view="me";draw();scrollTo(0,0)});
   seen=laps.map(l=>l.id+"|"+l.rev);ls.set("seen",JSON.stringify(seen));
   const open=(t,c=null)=>{sel={track:t,a:"",b:"",s:""};pickC=c;zi=0;q=round=null;view="own";draw();scrollTo(0,0)};
   document.querySelectorAll(".trk").forEach(b=>b.onclick=()=>open(b.dataset.t));
-  if($("#nh"))$("#nh").onclick=()=>{ls.set("nohint","1");draw()};if($("#ins"))$("#ins").onclick=async()=>{const e=installEvt;installEvt=null;e.prompt();await e.userChoice;draw()};
   (async()=>{let top=null,have=0,all=0;
     for(const[n,T]of list.entries()){let o;try{o=await holders(T.game+"|"+T.track)}catch(e){continue}
       if(id!==run||view!=="team")return;const box=$(`.shape[data-n="${n}"]`);if(box)box.innerHTML=mapSVG(o.g,{bare:true,w:26,pad:20});
       if(o.L.length>1){have+=o.n(me);all+=o.C.length}
       const x=nextUp(o);if(x&&(!top||x.gap<top.gap))top={...x,T,o}}
     const el=$("#nx1");if(!el)return;
-    if(!top){el.innerHTML=all?`<div class="next">${brandOf(me,6).replace(/stroke="var[^"]*"/,'stroke="currentColor"')}<span><h3>Every corner is yours</h3><p>All ${all} of them. Go defend them.</p></span></div>`:`<p style="margin:0 0 4px">Once a teammate drives the same track as you, this shows the next corner you can take.</p>`;return}
+    if(!top){el.innerHTML=all?`<div class="next">${brandOf(me,6).replace(/stroke="var[^"]*"/,'stroke="currentColor"')}<span><h3>Every corner is yours</h3><p>All ${all} of them. Go defend them.</p></span></div>`:`<p style="margin:0 0 4px">Once a friend drives the same track as you, this shows the next corner you can take.</p>`;return}
     el.innerHTML=`<button class="next">${brandOf(top.c.d,6).replace(/stroke="var[^"]*"/,'stroke="currentColor"')}<span><h3>Take Corner ${top.c.j+1} from ${esc(nm(top.c.d))}</h3><p>${esc(shortTrack(top.T.track))}. You're ${gapS(top.gap)}s away.</p></span></button><p style="margin:10px 0 0">You hold <b>${have} of ${all}</b> corners.</p>`;
     $(".next").onclick=()=>open(top.T.game+"|"+top.T.track,top.c.j)})();
 }
 function ownView(o){
   const names=[...new Set(o.C.map(c=>c.d))].sort((a,b)=>o.n(b)-o.n(a)),solo=o.L.length<2,x=nextUp(o);if(pickC===null||pickC>=o.C.length)pickC=x?x.c.j:0;
-  const paint=()=>{const y=scrollY;M.innerHTML=`<div class="field">${pickTrack()}${mapSVG(o.g,{zones:o.Z,irons:o.C.map(c=>c.d)})}<div class="tally">${names.map(d=>`<span>${brandOf(d,8)}<b>${o.n(d)}</b> ${esc(nm(d))}</span>`).join("")}</div></div>${solo?`<h2>Nobody to beat yet</h2><p class="mu">These corners are ${esc(nm(o.L[0].l.driver))}'s until a teammate sets a lap here.</p>`:card()}
-    ${solo?"":`<div class="sect"><h3>The lap your team could do</h3><p>Everyone's best corners in one lap.</p><p class="num" style="font-size:44px;line-height:1;margin:10px 0">${fmt(o.dream)}</p><p class="mu">That's ${(o.L[0].l.lap_time-o.dream).toFixed(3)}s quicker than ${esc(nm(o.L[0].l.driver))}'s best.</p></div>`}
+  const paint=()=>{const y=scrollY;M.innerHTML=`<div class="field">${pickTrack()}${mapSVG(o.g,{zones:o.Z,irons:o.C.map(c=>c.d)})}<div class="tally">${names.map(d=>`<span>${brandOf(d,8)}<b>${o.n(d)}</b> ${esc(nm(d))}</span>`).join("")}</div></div>${solo?`<h2>Nobody to beat yet</h2><p class="mu">These corners are ${esc(nm(o.L[0].l.driver))}'s until a friend sets a lap here.</p>`:card()}
+    ${solo?"":`<div class="sect"><h3>The lap you could all do</h3><p>Everyone's best corners in one lap.</p><p class="num" style="font-size:44px;line-height:1;margin:10px 0">${fmt(o.dream)}</p><p class="mu">That's ${(o.L[0].l.lap_time-o.dream).toFixed(3)}s quicker than ${esc(nm(o.L[0].l.driver))}'s best.</p></div>`}
     <div class="sect"><button class="p wide" id="shr" style="margin:0">Share this map</button><p class="mu sm">Tap any iron on the map to see that corner. Corners go in driving order, so the numbers aren't official turn numbers.</p></div>`;
     bind();document.querySelectorAll(".cn").forEach(e=>{const go=()=>{pickC=+e.dataset.c;paint();$(`.cn[data-c="${pickC}"]`)?.focus({preventScroll:true})};e.onclick=go;e.onkeydown=k=>{if(k.key==="Enter"||k.key===" "){k.preventDefault();go()}}});
     const r=$("#rc");if(r)r.onclick=()=>{const c=o.C[pickC];sel.a=(o.L.find(l=>l.l.driver===me)||o.L[1]).l.id;sel.b=(c.d===me?c.r[1]:c.r[0]).l.id;zi=0;view="cmp";cmpAt=c.z.from;draw();scrollTo(0,0)};
@@ -270,33 +333,29 @@ function profile(d){
   const h2h=self?[]:S.on.filter(t=>t.d[me]),won=h2h.filter(t=>t.d[me].lap_time<t.d[d].lap_time).length;
   (async()=>{await null;let h=0,a=0;for(const t of S.on)if(t.rows.length>1)try{const o=await holders(t.game+"|"+t.track);h+=o.n(d);a+=o.C.length}catch(e){}const e=$("#hc");if(e&&id===run)e.textContent=a?`${h} of ${a}`:"0"})();
   return`<div class="field"><div class="hero">${face(d,104)}<div><h2>${esc(nm(d))}${p.num?` ${esc(p.num)}`:""}</h2>${p.car?`<p style="margin:4px 0 0">${esc(p.car)}</p>`:""}${p.wheel?`<p class="sm" style="margin:0">${esc(p.wheel)}</p>`:""}</div></div>
-  <div class="nums"><div><b id="hc">...</b><span>corners held</span></div><div><b>${S.first} of ${S.shared}</b><span>fastest laps</span></div><div>${self||S.set?`<b>${S.goals} of ${S.set}</b><span>goals beaten</span>`:`<b>${S.quiz.length?Math.max(...S.quiz):0}</b><span>best quiz of 10</span>`}</div></div></div>
+  <div class="nums">${friends().length?`<div><b id="hc">...</b><span>corners held</span></div><div><b>${S.first} of ${S.shared}</b><span>fastest laps</span></div>`:`<div><b>${S.on.length}</b><span>${S.on.length===1?"track":"tracks"}</span></div><div><b>${S.quiz.length?Math.max(...S.quiz)+" of 10":"None"}</b><span>best quiz</span></div>`}<div>${self||S.set?`<b>${S.set?S.goals+" of "+S.set:"None"}</b><span>${S.set?"goals beaten":"goals set"}</span>`:`<b>${S.quiz.length?Math.max(...S.quiz):0}</b><span>best quiz of 10</span>`}</div></div></div>
   ${p.focus?`<p style="margin-top:16px"><b>Working on:</b> ${esc(p.focus)}</p>`:""}
   ${!self&&h2h.length?`<h2>You vs ${esc(nm(d))}</h2><p class="mu">You're quicker at ${won} of ${h2h.length} shared ${h2h.length===1?"track":"tracks"}</p>${h2h.map(t=>{const g=t.d[me].lap_time-t.d[d].lap_time;return`<button class="rec" data-c="${esc(t.game+"|"+t.track)}"><span>${esc(shortTrack(t.track))}</span><span class="num ${g<0?"good":"bad"}">${g<0?"-":"+"}${Math.abs(g).toFixed(3)}</span></button>`}).join("")}`:""}
-  <h2>${self?"Your":"Personal"} bests</h2>${S.on.length?S.on.map(t=>{const l=t.d[d],g=l.lap_time-t.rows[0].lap_time;return`<button class="rec" data-l="${esc(l.id)}"><span><b>${esc(shortTrack(t.track))}</b><br><span class="mu sm">${esc(brand(l.car))}${p.quiz?.[t.game+"|"+t.track]!=null?`, quiz ${p.quiz[t.game+"|"+t.track]} of 10`:""}</span></span><span class="num">${fmt(l.lap_time)}<br><span class="mu sm">${g?"+"+g.toFixed(3):"team best"}</span></span></button>`}).join(""):`<p class="mu">${self?`Set your name to "${esc(me)}" in Fierro Vector on your PC, then drive a clean lap.`:"No laps uploaded yet."}</p>`}`;
+  <h2>${self?"Your":"Personal"} bests</h2>${S.on.length?S.on.map(t=>{const l=t.d[d],g=l.lap_time-t.rows[0].lap_time;return`<button class="rec" data-l="${esc(l.id)}"><span><b>${esc(shortTrack(t.track))}</b><br><span class="mu sm">${esc(brand(l.car))}${p.quiz?.[t.game+"|"+t.track]!=null?`, quiz ${p.quiz[t.game+"|"+t.track]} of 10`:""}</span></span><span class="num">${fmt(l.lap_time)}<br><span class="mu sm">${g?"+"+g.toFixed(3):t.rows.length>1?"fastest":""}</span></span></button>`}).join(""):`<p class="mu">${self?`Set your name to "${esc(me)}" in Fierro Vector on your PC, then drive a clean lap.`:"No laps uploaded yet."}</p>`}`;
 }
 function bindProfile(){
   document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{const l=byId(b.dataset.l);sel={track:key(l),a:l.id,b:"",s:""};zi=0;q=round=null;view="lap";draw();scrollTo(0,0)});
   document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>{const T=best().find(t=>t.game+"|"+t.track===b.dataset.c);sel={track:b.dataset.c,a:T.d[me].id,b:T.d[prof].id,s:""};zi=0;q=round=null;view="cmp";draw();scrollTo(0,0)});
 }
 function meView(){
-  if(prof&&prof!==me){M.innerHTML=`<button id="bk" style="margin:4px 0 12px">Back</button>${profile(prof)}`;$("#bk").onclick=()=>{prof="";draw();scrollTo(0,0)};return bindProfile()}
+  if(prof&&prof!==me){M.innerHTML=`<button id="bk" style="margin:4px 0 12px">Back</button>${profile(prof)}`;$("#bk").onclick=()=>{prof="";view="team";draw();scrollTo(0,0)};return bindProfile()}
   if(editing){M.innerHTML=`<h2>Edit profile</h2><form id="pf2">${infoFields()}<button class="p wide">Save</button><button type="button" class="wide" id="ec">Cancel</button></form>`;bindPhoto();$("#ec").onclick=()=>{editing=false;draw();scrollTo(0,0)};$("#pf2").onsubmit=async e=>{e.preventDefault();const r=await saveMe(readInfo());editing=false;draw();scrollTo(0,0);toast(savedMsg(r))};return}
-  const n=laps.filter(l=>l.driver===me).length,others=[...new Set(laps.map(l=>l.driver).concat(Object.keys(people)))].filter(d=>d!==me).sort();
+  const n=laps.filter(l=>l.driver===me).length;
   M.innerHTML=profile(me)+`<button class="wide" id="ed" style="margin-top:0">Edit profile</button>
-  ${others.length?`<h2>Teammates</h2>${others.map(d=>`<button class="who" data-d="${esc(d)}">${face(d,44)}<span><b>${esc(nm(d))}</b><br><span class="mu sm">${esc(people[d]?people[d].focus||people[d].car||"On the team":"Hasn't made an account yet")}</span></span></button>`).join("")}`:""}
-  <h2>Invite a teammate</h2><div><p class="mu">Send this link to a teammate. It signs their phone in to the team, so only send it to people you race with.</p><button class="p wide" id="inv">Share invite link</button><input id="invt" readonly hidden aria-label="Invite link" style="margin-top:10px"></div>
   <h2>Look</h2><div class="seg" role="group" aria-label="Look">${["Auto","Light","Dark"].map(x=>`<button data-look="${x.toLowerCase()}" aria-pressed="${x.toLowerCase()===look.now()}">${x}</button>`).join("")}</div><p class="mu sm">Auto follows your phone.</p>
-  <h2>Account</h2><div><p><b>${n?"Fierro Vector linked":"Waiting for your first lap"}</b><br><span class="mu sm">${n?`${n} best ${n===1?"lap":"laps"} from "${esc(me)}" on your PC`:`Drive a clean lap as "${esc(me)}" on your PC`}</span></p>
+  <h2>Account</h2><div><p><b>${n?"Connected to your PC":"Waiting for your first lap"}</b><br><span class="mu sm">Signed in as ${esc(me)}, the name on your PC</span></p>
   <details style="margin:0"><summary>Change PIN</summary><form id="cp"><label for="c0">Current PIN</label><input id="c0" ${PIN}><label for="c1">New PIN, 4 to 8 numbers</label><input id="c1" ${PIN}><p class="sm bad" id="cpe" role="alert"></p><button class="wide">Change PIN</button></form></details>
-  <button id="sw" class="wide">Sign out</button><button id="out" class="wide">Leave the team on this phone</button><p class="mu sm">Neither one deletes your account or laps.</p></div>`;
+  <button id="sw" class="wide">Sign out</button><button id="out" class="wide">Disconnect this phone</button><p class="mu sm">Neither one deletes your account or laps.</p></div>`;
   bindProfile();document.querySelectorAll("[data-look]").forEach(b=>b.onclick=()=>{look.set(b.dataset.look);document.querySelectorAll("[data-look]").forEach(x=>x.setAttribute("aria-pressed",x===b))});$("#ed").onclick=()=>{editing=true;draw();scrollTo(0,0)};
-  document.querySelectorAll(".who").forEach(b=>b.onclick=()=>{prof=b.dataset.d;draw();scrollTo(0,0)});
-  const unsent=async b=>{const r=await pushMe();if(r===true||b.dataset.sure)return false;b.dataset.sure="1";b.textContent="Changes not shared yet. Tap again to lose them";return true};
+  const unsent=async b=>{const r=await pushMe();if(r===true||b.dataset.sure)return false;b.dataset.sure="1";b.textContent="Changes not synced yet. Tap again to lose them";return true};
   $("#sw").onclick=async e=>{if(await unsent(e.target))return;for(const k of["dirty","me","pin"])ls.del(k);me=pin="";await pullPeople();draw();scrollTo(0,0)};
-  $("#cp").onsubmit=async e=>{e.preventDefault();const a=$("#c0").value,b=$("#c1").value;try{const r=await rpc("ps_member_pin",{p_code:code,p_driver:me,p_pin:a,p_new:b});if(r.status==="ok"){pin=b;ls.set("pin",b);pushMe();draw();toast("PIN changed")}else $("#cpe").textContent=r.status==="none"?"Your account hasn't reached the team yet. Try again when you have signal.":pinErr(r.status)}catch(x){$("#cpe").textContent="Couldn't reach the team. Your PIN didn't change."}};
-  $("#inv").onclick=async()=>{const u=inviteURL();try{if(navigator.share){await navigator.share({title:"Fierro Vector",text:"Join our Fierro Vector team",url:u});return}}catch(e){if(e.name==="AbortError")return}try{await navigator.clipboard.writeText(u);toast("Invite link copied")}catch(e){const i=$("#invt");i.hidden=false;i.value=u;i.select()}};
-  let armed=false;$("#out").onclick=async e=>{if(await unsent(e.target))return;if(!armed&&!e.target.dataset.sure){armed=true;$("#out").textContent="Tap again to leave";return}for(const k of["code","laps","me","people","seen","dirty","pin"])ls.del(k);code=null;me=pin="";laps=[];people={};seen=null;cache.clear();await store("clear");history.replaceState(null,"",location.pathname);$("#sync").textContent="";view="team";draw()};
+  $("#cp").onsubmit=async e=>{e.preventDefault();const a=$("#c0").value,b=$("#c1").value;try{const r=await rpc("ps_member_pin",{p_code:code,p_driver:me,p_pin:a,p_new:b});if(r.status==="ok"){pin=b;ls.set("pin",b);pushMe();draw();toast("PIN changed")}else $("#cpe").textContent=r.status==="none"?"Your sign-in hasn't synced yet. Try again when you have signal.":pinErr(r.status)}catch(x){$("#cpe").textContent="Unable to connect, so your PIN didn't change. Check your signal and try again."}};
+  let armed=false;$("#out").onclick=async e=>{if(await unsent(e.target))return;if(!armed&&!e.target.dataset.sure){armed=true;$("#out").textContent="Tap again to disconnect";return}for(const k of["code","laps","me","people","seen","dirty","pin","as"])ls.del(k);code=null;me=pin=as="";laps=[];people={};seen=null;cache.clear();await store("clear");history.replaceState(null,"",location.pathname);$("#sync").textContent="";view="home";draw()};
 }
 function bind(){
   const t=$("#st");if(t)t.onchange=()=>{pickC=null;sel={track:t.value,a:"",b:"",s:""};zi=0;q=round=null;draw()};
@@ -307,22 +366,22 @@ function mineHere(){const p=mine(),g=p.goals?.[sel.track],others=Object.keys(peo
   return`<form class="sect" id="gf"><h3>Your notes for this track</h3><label for="gl">Goal lap time</label><input id="gl" autocomplete="off" placeholder="1:50.000" value="${g?fmt(g):""}"><label for="gn">Notes</label><textarea id="gn" rows="3" maxlength="500" placeholder="What to remember next time">${esc(p.notes?.[sel.track]||"")}</textarea><p class="sm bad" id="ge" role="alert"></p><button class="p wide">Save</button>${others.map(d=>`<p style="margin-top:14px"><b style="color:${col(d)}">${esc(nm(d))}</b><br>${esc(people[d].notes[sel.track])}</p>`).join("")}</form>`}
 function bindHere(){$("#gf").onsubmit=async e=>{e.preventDefault();const v=$("#gl").value.trim(),t=v?parseT(v):null;if(v&&!t){$("#ge").textContent="Write the time like 1:50.000";$("#gl").focus();return}$("#ge").textContent="";const goals={...mine().goals},notes={...mine().notes},n=$("#gn").value.trim();if(t)goals[sel.track]=t;else delete goals[sel.track];if(n)notes[sel.track]=n;else delete notes[sel.track];toast(savedMsg(await saveMe({goals,notes})))}}
 function lapView(g){
-  M.innerHTML=`<div class="field">${pickTrack()}<div style="margin-top:12px">${pickLap("sa","Lap","a")}</div>${mapSVG(g,{zones:g.zones,c1:col(byId(sel.a).driver)})}${readout}</div><div class="row" style="margin-top:16px"><button id="go">Race a teammate</button></div><div class="sect"><h3 style="margin-bottom:12px">Pedals and speed</h3>${chart("Speed",[{v:g.spd.map(v=>v*.621371),c:"var(--ink)"}],150," mph")}${chart("Throttle (green) and brake (red)",[{v:g.thr.map(v=>v*100),c:"var(--gr)"},{v:g.brk.map(v=>v*100),c:"var(--rd)"}],110,"%")}</div>`+mineHere();
+  M.innerHTML=`<div class="field">${pickTrack()}<div style="margin-top:12px">${pickLap("sa","Lap","a")}</div>${mapSVG(g,{zones:g.zones,names:names(g).short,c1:col(byId(sel.a).driver)})}${readout}</div><div class="row" style="margin-top:16px"><button id="go">Race this lap</button></div><div class="sect"><h3 style="margin-bottom:12px">Pedals and speed</h3>${chart("Speed",[{v:g.spd.map(v=>v*.621371),c:"var(--ink)"}],150," mph")}${chart("Throttle (green) and brake (red)",[{v:g.thr.map(v=>v*100),c:"var(--gr)"},{v:g.brk.map(v=>v*100),c:"var(--rd)"}],110,"%")}</div>`+mineHere();
   bind();bindHere();$("#go").onclick=()=>{view="cmp";draw();scrollTo(0,0)};scrub(i=>`${mph(g.spd[i])} mph, ${ord(g.gear[i])} gear, throttle ${Math.round(g.thr[i]*100)}%, brake ${Math.round(g.brk[i]*100)}%`);
 }
 function cmpView(a,b){
   const A=byId(sel.a),B=byId(sel.b);
-  if(!b){M.innerHTML=`<div class="field">${pickTrack()}${mapSVG(a,{zones:a.zones})}</div><h2>Only one lap here</h2><p class="mu">You need a second lap at this track, in another car or from a teammate.</p>`;bind();return}
-  const who=A.driver===B.driver?"the other lap":nm(B.driver),df=a.t.map((t,i)=>t-b.t[i]);
+  if(!b){M.innerHTML=`<div class="field">${pickTrack()}${mapSVG(a,{zones:a.zones})}</div><h2>Only one lap here</h2><p class="mu">Drive a few more clean laps here and you can race your last one against your best.</p>`;bind();return}
+  const nA=A.driver===me?A.last?"Your last lap":"Your best":nm(A.driver),nB=B.driver===me?B.last?"Your last lap":"Your best":nm(B.driver),who=B.driver===me?B.last?"your last lap":"your best lap":nm(B.driver),df=a.t.map((t,i)=>t-b.t[i]);
   const ls2=b.zones.map((z,j)=>({j,...why(a,b,z)})).filter(x=>x.loss>.03).sort((x,y)=>y.loss-x.loss).slice(0,5);
   const cA=col(A.driver),cB=A.driver===B.driver?"var(--alt)":col(B.driver);
-  M.innerHTML=`<div class="field">${pickTrack()}<div class="two">${pickLap("sa","You",'a')}${pickLap("sb","Against","b")}</div>
-  ${mapSVG(b,{zones:b.zones,c1:cA,c2:cB,col:i=>{const d=df[Math.min(N-1,i+18)]-df[Math.max(0,i-18)];return d>.015?"var(--lose)":d<-.015?"var(--gain)":""}})}
+  M.innerHTML=`<div class="field">${pickTrack()}<div class="two">${pickLap("sa","This lap",'a')}${pickLap("sb","Against","b")}</div>
+  ${mapSVG(b,{zones:b.zones,names:names(b).short,c1:cA,c2:cB,col:i=>{const d=df[Math.min(N-1,i+18)]-df[Math.max(0,i-18)];return d>.015?"var(--lose)":d<-.015?"var(--gain)":""}})}
   <div class="race"><button class="p" id="play">Race it</button><p id="rd" class="num"></p></div><input type="range" id="sc" min="0" max="${N-1}" value="${cmpAt||0}" aria-label="Move around the lap">
-  <div class="lg"><span><i style="background:${cA};height:14px;width:14px;border-radius:50%"></i>${esc(nm(A.driver))} ${fmt(A.lap_time)}</span><span><i style="border:4px solid ${cB};height:14px;width:14px;border-radius:50%"></i>${esc(nm(B.driver))} ${fmt(B.lap_time)}</span></div><p class="sm">On the track, red is where ${esc(nm(A.driver))} loses time and green is where they gain.</p></div>
-  <h2>${A.lap_time>B.lap_time?`${(A.lap_time-B.lap_time).toFixed(3)}s to find`:"Where time is still lost"}</h2>${ls2.length?ls2.map(x=>`<button class="loss" data-z="${x.j}"><span class="zn">${x.j+1}</span><span><b>${x.head}</b>${x.w.length?`<br><span class="mu sm">${esc(x.w[0][0].toUpperCase()+x.w.join(", ").slice(1))}</span>`:""}</span><span class="num bad" style="font-size:20px">+${x.loss.toFixed(2)}s</span></button>`).join(""):`<p class="mu">This lap doesn't lose much to ${esc(who)} at any one corner.</p>`}
+  <div class="lg"><span><i style="background:${cA};height:14px;width:14px;border-radius:50%"></i>${esc(nA)} ${fmt(A.lap_time)}</span><span><i style="border:4px solid ${cB};height:14px;width:14px;border-radius:50%"></i>${esc(nB)} ${fmt(B.lap_time)}</span></div><p class="sm">Red is where ${A.driver===me?"you lose":esc(nm(A.driver))+" loses"} time. Green is where ${A.driver===me?"you gain":"they gain"} it.</p></div>
+  <h2>${A.lap_time>B.lap_time?`${(A.lap_time-B.lap_time).toFixed(3)}s to find`:"Where time is still lost"}</h2>${ls2.length?ls2.map(x=>`<button class="loss" data-z="${x.j}"><span class="zn">${names(b).short[x.j]}</span><span><b>${x.head}</b>${x.w.length?`<br><span class="mu sm">${esc(x.w[0][0].toUpperCase()+x.w.join(", ").slice(1))}</span>`:""}</span><span class="num bad" style="font-size:20px">+${x.loss.toFixed(2)}s</span></button>`).join(""):`<p class="mu">This lap doesn't lose much to ${esc(who)} at any one corner.</p>`}
   <div class="sect"><h3 style="margin-bottom:12px">Side by side</h3>${chart("Gap (up is time lost)",[{v:df,c:"var(--ink)"}],100,"s")}${chart("Speed",[{v:b.spd.map(v=>v*.621371),c:cB},{v:a.spd.map(v=>v*.621371),c:cA}],150," mph")}${chart("Brake",[{v:b.brk.map(v=>v*100),c:cB},{v:a.brk.map(v=>v*100),c:cA}],90,"%")}${chart("Throttle",[{v:b.thr.map(v=>v*100),c:cB},{v:a.thr.map(v=>v*100),c:cA}],90,"%")}</div>
-  <button class="wide" id="one">See just ${esc(nm(A.driver))}'s lap</button>`;
+  <button class="wide" id="one">See this lap by itself</button>`;
   // The other car is drawn where it was at the same moment on the clock, like a ghost.
   const at=mapSVG.at,idx=(g,t)=>{let l=0,h=N-1;while(l<h){const m=(l+h)>>1;g.t[m]<t?l=m+1:h=m}return l};
   bind();$("#one").onclick=()=>{view="lap";draw();scrollTo(0,0)};
@@ -384,8 +443,8 @@ async function brakeView(g,withMap){
   if(id!==run||mode!=="brake")return;
   const on=new Set();B.forEach(b=>{for(let i=b.f.brake;i<=b.off;i++)on.add(i)});
   const cards=B.map(b=>{const near=M2.map((x,n)=>{const f=facts(x.g,b.z);return f.brake===null?null:{i:f.brake,c:col(x.l.driver),n:nm(x.l.driver),d:(f.brake-b.f.brake)*g.L/N}}).filter(Boolean);
-    return`<div class="bc"><div class="row"><h3>Corner ${b.j+1}</h3><span class="mu sm">Brakes ${ft(b.f.dist)} ft out</span></div>${R?cornerSVG(g,R,b,near):""}<div class="st"><div><b>${mph(b.f.entry)}</b><span>mph, ${ord(g.gear[Math.max(0,b.f.brake-1)])} gear</span></div><div><b>${Math.round(b.mx*100)}%</b><span>peak pedal</span></div><div><b>${ft((b.off-b.f.brake+1)*g.L/N)}</b><span>ft on brakes</span></div></div>${near.map(x=>`<p class="sm mate"><i style="background:${x.c}"></i><span>${esc(x.n)} brakes ${Math.abs(x.d)<5?"at about the same spot":ft(Math.abs(x.d))+" ft "+(x.d>0?"later":"earlier")}</span></p>`).join("")}</div>`}).join("");
-  M.innerHTML=withMap(mapSVG(g,{zones:B.map(b=>g.zones[b.j]),names:B.map(b=>b.j+1),col:i=>{for(let k=0;k<6;k++)if(on.has(i+k))return"var(--lose)";return""}}))+`<div id="bp"><p class="mu" style="margin:16px 0">Red on the map is where ${esc(nm(l.driver))} is on the brakes. Feet are counted back from the slowest point.</p>
+    return`<div class="bc"><div class="row"><h3>${esc(names(g).full[b.j])}</h3><span class="mu sm">Brakes ${ft(b.f.dist)} ft out</span></div>${R?cornerSVG(g,R,b,near):""}<div class="st"><div><b>${mph(b.f.entry)}</b><span>mph, ${ord(g.gear[Math.max(0,b.f.brake-1)])} gear</span></div><div><b>${Math.round(b.mx*100)}%</b><span>peak pedal</span></div><div><b>${ft((b.off-b.f.brake+1)*g.L/N)}</b><span>ft on brakes</span></div></div>${near.map(x=>`<p class="sm mate"><i style="background:${x.c}"></i><span>${esc(x.n)} brakes ${Math.abs(x.d)<5?"at about the same spot":ft(Math.abs(x.d))+" ft "+(x.d>0?"later":"earlier")}</span></p>`).join("")}</div>`}).join("");
+  M.innerHTML=withMap(mapSVG(g,{zones:B.map(b=>g.zones[b.j]),names:B.map(b=>names(g).short[b.j]),col:i=>{for(let k=0;k<6;k++)if(on.has(i+k))return"var(--lose)";return""}}))+`<div id="bp"><p class="mu" style="margin:16px 0">Red on the map is where ${esc(nm(l.driver))} is on the brakes. Feet are counted back from the slowest point.</p>
   <div class="lg" style="margin-bottom:18px"><span><i style="background:var(--rd)"></i>braking</span><span><i style="background:var(--ink)"></i>coasting</span><span><i style="background:var(--gr)"></i>on the gas</span><span class="mu">Dashed lines are 100 ft apart</span></div><div class="bg">${cards||`<p class="mu">No real braking on this lap.</p>`}</div></div>`;
   bind();bindModes(g);
 }
@@ -397,14 +456,14 @@ function studyView(g){
   if(!Z.length){M.innerHTML=top+`<p class="mu">No slow corners found on this lap.</p>`}
   else if(mode==="brake"){M.innerHTML=top+`<div class="sk" style="height:300px"></div>`;bind();bindModes(g);return brakeView(g,withMap)}
   else if(mode==="guide"){const f=facts(g,Z[zi]);
-    M.innerHTML=withMap(mapSVG(g,{focus:Z[zi],zones:Z,only:zi}))+`<div id="gc" style="padding-top:18px"><div class="row"><h3>Corner ${zi+1} of ${Z.length}</h3><span class="mu sm">${esc(nm(l.driver))} ${fmt(l.lap_time)}</span></div>
+    M.innerHTML=withMap(mapSVG(g,{focus:Z[zi],zones:Z,only:zi,names:names(g).short}))+`<div id="gc" style="padding-top:18px"><div class="row"><h3>${esc(names(g).full[zi])}</h3><span class="mu sm">${esc(nm(l.driver))} ${fmt(l.lap_time)}</span></div>
     <div class="facts">${f.dist>3?`<div><b>${ft(f.dist)} ft before</b><span>braking starts</span></div><div><b>${mph(f.entry)} mph</b><span>when braking starts</span></div>`:`<div><b>No real braking</b><span>a lift or a steady corner</span></div><div></div>`}<div><b>${mph(f.min)} mph</b><span>at the slowest point</span></div><div><b>${ord(f.gear)} gear</b><span>at the slowest point</span></div><div><b>${f.thrDist===null?"After this":f.thrDist<3?"Right away":ft(f.thrDist)+" ft after"}</b><span>back past half throttle</span></div><div><b>${f.time.toFixed(2)} s</b><span>through this section</span></div></div></div>
     <div class="two"><button id="pv">Previous</button><button id="nx">Next</button></div><p class="mu sm">Swipe to move between corners.</p>`;for(const e of[$("#gc"),$(".map")])swipe(e,()=>$("#nx").click(),()=>$("#pv").click());
     $("#pv").onclick=()=>{zi=(zi+Z.length-1)%Z.length;studyView(g)};$("#nx").onclick=()=>{zi=(zi+1)%Z.length;studyView(g)}}
   else{if(!round)round={n:0,ok:0};
     if(round.n>=10&&q===null){const was=mine().quiz?.[sel.track],b=Math.max(was??0,round.ok);if(was==null||b>was)saveMe({quiz:{...mine().quiz,[sel.track]:b}});M.innerHTML=top+`<div style="padding:28px 0"><p class="mu">You got</p><h2 style="font-size:64px;margin:0">${round.ok} of 10</h2><p class="mu">Your best here is ${b}</p><button class="p wide" id="rg">Go again</button></div>`;$("#rg").onclick=()=>{round=null;studyView(g)}}
     else{if(!q)q=ask(g);
-    M.innerHTML=withMap(mapSVG(g,{focus:Z[q.j],zones:Z,only:q.j}))+`<div style="padding-top:14px"><p class="mu sm" role="status">Question ${round.n+(q.done===null?1:0)} of 10, ${round.ok} right</p><h3>Corner ${q.j+1}: ${q.text}</h3>${q.o.map(v=>`<button class="opt${q.done!==null?(v===q.a?" ok":v===q.done?" no":""):""}" data-a="${v}"${q.done!==null?" disabled":""}>${q.say(v)}${q.done!==null&&v===q.a?" (correct)":""}</button>`).join("")}${q.done!==null?`<button class="p wide" id="nq" style="margin-top:12px">${round.n>=10?"See your score":"Next question"}</button>`:""}</div>`;
+    M.innerHTML=withMap(mapSVG(g,{focus:Z[q.j],zones:Z,only:q.j,names:names(g).short}))+`<div style="padding-top:14px"><p class="mu sm" role="status">Question ${round.n+(q.done===null?1:0)} of 10, ${round.ok} right</p><h3>${esc(names(g).full[q.j])}: ${q.text}</h3>${q.o.map(v=>`<button class="opt${q.done!==null?(v===q.a?" ok":v===q.done?" no":""):""}" data-a="${v}"${q.done!==null?" disabled":""}>${q.say(v)}${q.done!==null&&v===q.a?" (correct)":""}</button>`).join("")}${q.done!==null?`<button class="p wide" id="nq" style="margin-top:12px">${round.n>=10?"See your score":"Next question"}</button>`:""}</div>`;
     document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{q.done=+b.dataset.a;round.n++;if(q.done===q.a)round.ok++;studyView(g);$("#nq").scrollIntoView({block:"nearest",behavior:"smooth"})});if($("#nq"))$("#nq").onclick=()=>{q=round.n>=10?null:ask(g);studyView(g)}}}
   bind();bindModes(g);
 }
@@ -414,12 +473,12 @@ async function sync(first){
   if(!code||busy)return false;busy=true;
   try{const r=await rpc("ps_sync_list",{p_code:code});const s=JSON.stringify(r),changed=s!==JSON.stringify(laps);laps=r;ls.set("laps",s);draw.err="";
     $("#sync").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-    await pushMe();const pc=await pullPeople();if((changed||pc)&&!first&&!setup&&!want&&!editing&&!M.contains(document.activeElement)&&(!me||view==="team"||(laps.length&&view!=="me"&&!byId(sel.a))))draw();
+    await pushMe();const pc=await pullPeople();if((changed||pc)&&!first&&!want&&!editing&&!M.contains(document.activeElement)&&(!me||view==="team"||view==="home"||(laps.length&&view!=="me"&&!byId(sel.a))))draw();
     (async()=>{const keep=new Set(r.map(l=>l.id+"|"+l.rev));for(const k of await store("getAllKeys")||[])if(!keep.has(k))store("delete",k);for(const l of r)try{await raw(l)}catch(e){break}})();
     return true}
-  catch(e){if(e.bad){draw.err="That team code didn't work. Check it and try again.";code=null;laps=[];ls.del("code");ls.del("laps");history.replaceState(null,"",location.pathname);draw()}
-    else{$("#sync").textContent=navigator.onLine?"Can't reach the team":"Offline, saved laps";if(first&&!ls.get("code")){code=null;draw.err="Couldn't reach the server. Check your signal and try again.";draw()}}return false}
-  finally{busy=false}
+  catch(e){if(e.bad){draw.err="That link didn't work. Get a new one from your PC and try again.";code=null;laps=[];ls.del("code");ls.del("laps");history.replaceState(null,"",location.pathname);draw()}
+    else{$("#sync").textContent=navigator.onLine?"Unable to connect":"Offline, saved laps";if(first&&!ls.get("code")){code=null;draw.err="Unable to connect. Check your signal and try again.";draw()}}return false}
+  finally{busy=false;if(!synced){synced=true;if(!me&&as&&code)draw()}}
 }
 $("#nav").onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(v){view=v;pickC=null;prof="";editing=false;draw();scrollTo(0,0)}};
 holdCode();draw();if(code)sync();
