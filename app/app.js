@@ -19,7 +19,7 @@ let installEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault(
 const COLORS=["#b98aff","#62b0ff","#ff7a70","#4fd18b","#f3c94f","#ff9ad5","#5fd9d4","#ff9f55"];
 const inkOf=c=>`var(--p${Math.max(0,COLORS.indexOf(c))})`;
 // a picture can't read the page's colors, so it gets the light ones written in
-const LIGHT={"ink": "#0b1238", "tag": "#9ab6ff", "p0": "#5426b0", "p1": "#0f4aa8", "p2": "#a81c0d", "p3": "#075c31", "p4": "#6b4300", "p5": "#a01062", "p6": "#00595f", "p7": "#0b1238"},flat=s=>s.replace(/var\(--(\w+)\)/g,(_,k)=>LIGHT[k]);
+const LIGHT={"ink": "#10162b", "tag": "#ffffff", "bone": "#f4f6f9", "p0": "#5426b0", "p1": "#0f4aa8", "p2": "#a81c0d", "p3": "#075c31", "p4": "#6b4300", "p5": "#a01062", "p6": "#00595f", "p7": "#10162b"},flat=s=>s.replace(/var\(--(\w+)\)/g,(_,k)=>LIGHT[k]);
 const nm=d=>people[d]?.name||d,col=d=>inkOf(tone(d)),brandOf=(d,w)=>iron(nm(d),people[d]?.iron??irony(d),col(d),w),tone=d=>{
   if(COLORS.includes(people[d]?.color))return people[d].color; // else the next color nobody picked
   const taken=Object.values(people).map(p=>p.color),free=COLORS.filter(c=>!taken.includes(c)),left=[...new Set(laps.map(l=>l.driver).concat(Object.keys(people),d))].filter(x=>!COLORS.includes(people[x]?.color)).sort();
@@ -112,20 +112,20 @@ function mapSVG(g,o={}){
   const x0=Math.min(...g.x),x1=Math.max(...g.x),z0=Math.min(...g.z),z1=Math.max(...g.z),turn=(z1-z0)>(x1-x0)*1.1,E=o.pad??44;
   const W=turn?z1-z0:x1-x0,H=turn?x1-x0:z1-z0,k=Math.min(600/W,400/H),at=(g,i)=>{const a=g.x[i]-x0,b=g.z[i]-z0;return turn?[b*k+E,(H-a)*k+E]:[a*k+E,b*k+E]},P=i=>at(g,i);
   const pts=(a,b,st=4)=>{let d="";for(let i=a;i<=b;i+=st){const p=P(i%N);d+=(d?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)}return d},line=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
-  let s=line(pts(0,N)+"Z","var(--ink)",o.w||(o.focus?9:15));
-  if(o.col){let run=null,c0="";for(let i=0;i<=N;i+=4){const c=i<N?o.col(i):"";if(c!==c0){if(run!==null&&c0)s+=line(pts(run,i),c0,o.thin?7:9);run=i;c0=c}}}
-  if(o.focus)s+=line(pts(o.focus.from,o.focus.to),"var(--ink)",21)+line(pts(o.focus.from,o.focus.to),"var(--tag)",7);
-  const q=P(0),v=P(6),n=Math.hypot(v[0]-q[0],v[1]-q[1])||1,nx=-(v[1]-q[1])/n*17,ny=(v[0]-q[0])/n*17;if(!o.bare)s+=`<path d="M${q[0]-nx} ${q[1]-ny}L${q[0]+nx} ${q[1]+ny}" stroke="var(--ink)" stroke-width="5"/>`;
+  let s=line(pts(0,N)+"Z","var(--ink)",o.w||(o.focus?5:8));
+  if(o.col){let run=null,c0="";for(let i=0;i<=N;i+=4){const c=i<N?o.col(i):"";if(c!==c0){if(run!==null&&c0)s+=line(pts(run,i),c0,o.thin?6:8);run=i;c0=c}}}
+  if(o.focus)s+=line(pts(o.focus.from,o.focus.to),"var(--ink)",13)+line(pts(o.focus.from,o.focus.to),"var(--tag)",4);
+  const q=P(0),v=P(6),n=Math.hypot(v[0]-q[0],v[1]-q[1])||1,nx=-(v[1]-q[1])/n*13,ny=(v[0]-q[0])/n*13;if(!o.bare)s+=`<path d="M${q[0]-nx} ${q[1]-ny}L${q[0]+nx} ${q[1]+ny}" stroke="var(--ink)" stroke-width="3"/>`;
   (o.zones||[]).forEach((z,j)=>{if(o.only!=null&&o.only!==j)return;const p=P(z.i);
-    s+=o.irons?`<g class="cn" role="button" tabindex="0" data-c="${j}" aria-pressed="${j===pickC}" aria-label="Corner ${j+1}, ${esc(nm(o.irons[j]))}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle class="ring" r="36"/><g transform="translate(-26 -26) scale(.52)">${brandOf(o.irons[j],9).replace("<svg",'<svg width="100" height="100"').replace(/stroke="var[^"]*"/,j===pickC?'stroke="var(--tag)"':"$&")}</g></g>`
-    :`<circle cx="${p[0]}" cy="${p[1]}" r="19" fill="var(--ink)"/><text x="${p[0]}" y="${p[1]+8}" text-anchor="middle" font-size="24" fill="var(--tag)">${o.names?o.names[j]:j+1}</text>`});
-  if(!o.bare)s+=`<g id="dot2" visibility="hidden"><circle r="17" fill="var(--tag)" stroke="${o.c2||"var(--ink)"}" stroke-width="7"/></g><g id="dot" visibility="hidden"><circle r="17" fill="${o.c1||"var(--ink)"}" stroke="var(--bone)" stroke-width="4"/></g>`;
+    s+=o.irons?`<g class="cn" role="button" tabindex="0" data-c="${j}" aria-pressed="${j===pickC}" style="color:${col(o.irons[j])}" aria-label="Corner ${j+1}, ${esc(nm(o.irons[j]))}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle class="halo" r="31"/><circle class="ring" r="24" fill="${col(o.irons[j])}"/><g transform="translate(-15.5 -15.5) scale(.31)">${iron(nm(o.irons[j]),people[o.irons[j]]?.iron??irony(o.irons[j]),"var(--bone)",8).replace("<svg",'<svg width="100" height="100"')}</g></g>`
+    :`<circle cx="${p[0]}" cy="${p[1]}" r="15" fill="var(--ink)"/><text x="${p[0]}" y="${p[1]+6}" text-anchor="middle" font-size="17" fill="var(--tag)">${o.names?o.names[j]:j+1}</text>`});
+  if(!o.bare)s+=`<g id="dot2" visibility="hidden"><circle r="13" fill="var(--tag)" stroke="${o.c2||"var(--ink)"}" stroke-width="6"/></g><g id="dot" visibility="hidden"><circle r="14" fill="${o.c1||"var(--ink)"}" stroke="var(--bone)" stroke-width="4"/></g>`;
   mapSVG.P=P;mapSVG.at=at;return`${o.bare?"":'<div class="map">'}<svg viewBox="0 0 ${(W*k+E*2).toFixed(0)} ${(H*k+E*2).toFixed(0)}" ${o.irons?'aria-label="Track map with the driver who holds each corner"':'role="img" aria-label="Track map"'}>${s}</svg>${o.bare?"":"</div>"}`;
 }
 function chart(title,series,h,unit){
   let lo=Math.min(...series.flatMap(s=>s.v)),hi=Math.max(...series.flatMap(s=>s.v));if(unit==="s"){lo=Math.min(lo,0);hi=Math.max(hi,0)}const Y=v=>6+(h-12)*(1-(v-lo)/((hi-lo)||1));
   const lab=v=>unit==="s"?(v>0?"+":"")+v.toFixed(2):Math.round(v);
-  return`<div class="row sm mu"><span>${title}</span><span class="num">${lab(lo)} to ${lab(hi)}${unit==="s"?" s":unit}</span></div><svg class="ch" viewBox="0 0 600 ${h}" preserveAspectRatio="none" style="height:${h*.66}px;margin-bottom:16px" role="img" aria-label="${title}">${unit==="s"?`<line x1="0" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--edge)" stroke-dasharray="5 5"/>`:""}${series.map(s=>`<path d="${s.v.filter((_,i)=>i%2===0).map((v,i)=>(i?"L":"M")+(i/N*1200).toFixed(1)+" "+Y(v).toFixed(1)).join("")}" fill="none" stroke="${s.c}" stroke-width="2.600" vector-effect="non-scaling-stroke"/>`).join("")}<line class="cur" y1="0" y2="${h}" x1="-9" x2="-9" stroke="var(--ink)" vector-effect="non-scaling-stroke"/></svg>`;
+  return`<div class="row sm mu"><span>${title}</span><span class="num">${lab(lo)} to ${lab(hi)}${unit==="s"?" s":unit}</span></div><svg class="ch" viewBox="0 0 600 ${h}" preserveAspectRatio="none" style="height:${h*.66}px;margin-bottom:16px" role="img" aria-label="${title}">${unit==="s"?`<line x1="0" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--edge)" stroke-dasharray="5 5"/>`:""}${series.map(s=>`<path d="${s.v.filter((_,i)=>i%2===0).map((v,i)=>(i?"L":"M")+(i/N*1200).toFixed(1)+" "+Y(v).toFixed(1)).join("")}" fill="none" stroke="${s.c}" stroke-width="1.8" vector-effect="non-scaling-stroke"/>`).join("")}<line class="cur" y1="0" y2="${h}" x1="-9" x2="-9" stroke="var(--ink)" vector-effect="non-scaling-stroke"/></svg>`;
 }
 function scrub(say,on){stopRace();const r=$("#sc");if(!r)return;scrub.on=on;const go=()=>{const i=+r.value,p=mapSVG.P(i),d=$("#dot");d.setAttribute("transform",`translate(${p[0]} ${p[1]})`);d.setAttribute("visibility","visible");scrub.on?.(i);document.querySelectorAll(".cur").forEach(c=>{c.setAttribute("x1",i/N*600);c.setAttribute("x2",i/N*600)});$("#rd").textContent=say(i)};r.oninput=go;go();document.querySelectorAll("svg.ch").forEach(c=>{const mv=e=>{const b=c.getBoundingClientRect();r.value=Math.max(0,Math.min(N-1,Math.round((e.clientX-b.left)/b.width*N)));go()};c.onpointerdown=e=>{mv(e);c.onpointermove=mv};c.onpointerup=c.onpointercancel=()=>{c.onpointermove=null}})}
 
@@ -246,13 +246,13 @@ function ownView(o){
 }
 async function shareMap(o,names){ // a square picture for the group chat
   const S=1080,c=document.createElement("canvas");c.width=c.height=S;const x=c.getContext("2d"),was=pickC;pickC=-1;
-  const raw0=mapSVG(o.g,{zones:o.Z,irons:o.C.map(k=>k.d)}),[,W,H]=raw0.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number),svg=raw0.replace(/^<div class="map">|<\/div>$/g,"").replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="${Math.round(1400*H/W)}"'.replace("${Math.round(1400*H/W)}",Math.round(1400*H/W))).replace(/class="ring"/g,'fill="#9ab6ff"');pickC=was;
+  const raw0=mapSVG(o.g,{zones:o.Z,irons:o.C.map(k=>k.d)}),[,W,H]=raw0.match(/viewBox="0 0 (\d+) (\d+)"/).map(Number),svg=raw0.replace(/^<div class="map">|<\/div>$/g,"").replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="${Math.round(1400*H/W)}"'.replace("${Math.round(1400*H/W)}",Math.round(1400*H/W))).replace(/<circle class="halo"[^>]*>/g,"");pickC=was;
   const load=s=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src="data:image/svg+xml,"+encodeURIComponent(flat(s))});
-  try{await document.fonts.load('90px "Changa One"');x.fillStyle="#9ab6ff";x.fillRect(0,0,S,S);x.fillStyle="#0b1238";
-    let z=92;const t=shortTrack(o.T.track);do{x.font=`${z}px "Changa One"`;z-=4}while(x.measureText(t).width>960);x.fillText(t,60,132);
+  try{await document.fonts.load('600 90px Archivo');x.fillStyle="#ffffff";x.fillRect(0,0,S,S);x.fillStyle="#10162b";
+    let z=92;const t=shortTrack(o.T.track);do{x.font=`600 ${z}px Archivo`;z-=4}while(x.measureText(t).width>960);x.fillText(t,60,132);
     const k=Math.min(980/W,650/H);x.drawImage(await load(svg),(S-W*k)/2,165+(650-H*k)/2,W*k,H*k);
-    let px=60;for(const d of names.slice(0,4)){x.drawImage(await load(brandOf(d,8).replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"')),px,842,84,84);x.font='60px "Changa One"';x.fillText(o.n(d),px+98,906);x.font='34px "Changa One"';x.fillText(nm(d).slice(0,11),px,968);px+=250}
-    x.font='32px "Changa One"';x.fillText("fierrovector.com",60,1038);
+    let px=60;for(const d of names.slice(0,4)){x.drawImage(await load(brandOf(d,8).replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"')),px,842,84,84);x.font='600 60px Archivo';x.fillText(o.n(d),px+98,906);x.font='500 34px Archivo';x.fillText(nm(d).slice(0,11),px,968);px+=250}
+    x.font='500 32px Archivo';x.fillText("fierrovector.com",60,1038);
     const b=await new Promise(r=>c.toBlob(r,"image/png")),f=new File([b],"fierro-vector-corners.png",{type:"image/png"});
     if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}
     const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast("Picture saved")}
@@ -381,7 +381,7 @@ async function brakeView(g,withMap){
   const on=new Set();B.forEach(b=>{for(let i=b.f.brake;i<=b.off;i++)on.add(i)});
   const cards=B.map(b=>{const near=M2.map((x,n)=>{const f=facts(x.g,b.z);return f.brake===null?null:{i:f.brake,c:col(x.l.driver),n:nm(x.l.driver),d:(f.brake-b.f.brake)*g.L/N}}).filter(Boolean);
     return`<div class="bc"><div class="row"><h3>Corner ${b.j+1}</h3><span class="mu sm">Brakes ${ft(b.f.dist)} ft out</span></div>${R?cornerSVG(g,R,b,near):""}<div class="st"><div><b>${mph(b.f.entry)}</b><span>mph, ${ord(g.gear[Math.max(0,b.f.brake-1)])} gear</span></div><div><b>${Math.round(b.mx*100)}%</b><span>peak pedal</span></div><div><b>${ft((b.off-b.f.brake+1)*g.L/N)}</b><span>ft on brakes</span></div></div>${near.map(x=>`<p class="sm mate"><i style="background:${x.c}"></i><span>${esc(x.n)} brakes ${Math.abs(x.d)<5?"at about the same spot":ft(Math.abs(x.d))+" ft "+(x.d>0?"later":"earlier")}</span></p>`).join("")}</div>`}).join("");
-  M.innerHTML=withMap(mapSVG(g,{zones:B.map(b=>g.zones[b.j]),names:B.map(b=>b.j+1),col:i=>{for(let k=0;k<6;k++)if(on.has(i+k))return"var(--tag)";return""}}))+`<div id="bp"><p class="mu" style="margin:16px 0">Blue on the map is where ${esc(nm(l.driver))} is on the brakes. Feet are counted back from the slowest point.</p>
+  M.innerHTML=withMap(mapSVG(g,{zones:B.map(b=>g.zones[b.j]),names:B.map(b=>b.j+1),col:i=>{for(let k=0;k<6;k++)if(on.has(i+k))return"var(--lose)";return""}}))+`<div id="bp"><p class="mu" style="margin:16px 0">Red on the map is where ${esc(nm(l.driver))} is on the brakes. Feet are counted back from the slowest point.</p>
   <div class="lg" style="margin-bottom:18px"><span><i style="background:var(--rd)"></i>braking</span><span><i style="background:var(--ink)"></i>coasting</span><span><i style="background:var(--gr)"></i>on the gas</span><span class="mu">Dashed lines are 100 ft apart</span></div><div class="bg">${cards||`<p class="mu">No real braking on this lap.</p>`}</div></div>`;
   bind();bindModes(g);
 }
