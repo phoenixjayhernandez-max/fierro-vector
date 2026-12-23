@@ -1,0 +1,55 @@
+/* Hallmark · Fierro Vector · palette and faces from the app itself */
+@font-face{font-family:"Saira Condensed";font-weight:700;font-display:swap;src:url(fonts/saira-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Albert Sans";font-weight:400;font-display:swap;src:url(fonts/albert-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Albert Sans";font-weight:600;font-display:swap;src:url(fonts/albert-sans-latin-600-normal.woff2) format("woff2")}
+:root{--bg:#0d0b12;--panel:#17141f;--line:#342d44;--text:#f3f0f8;--soft:#b5adc6;--accent:#b98aff;--on-accent:#170a2b;--accent-hi:#cbaaff;
+  --head:"Saira Condensed","Arial Narrow",sans-serif;--body:"Albert Sans",system-ui,sans-serif;--wide:1200px;--gap:clamp(24px,4vw,56px)}
+*{box-sizing:border-box}
+html,body{overflow-x:clip}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--text);font:400 18px/1.55 var(--body)}
+.in{max-width:calc(var(--wide) + 48px);margin-inline:auto;padding-inline:24px}
+h1,h2{font-family:var(--head);font-weight:700;line-height:1;margin:0;min-width:0;overflow-wrap:break-word;text-wrap:balance}
+h1{font-size:clamp(52px,8.4vw,112px)}
+h2{font-size:clamp(38px,5vw,64px)}
+p{margin:0;max-width:54ch;color:var(--soft);text-wrap:pretty}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:4px}
+img{display:block;width:100%;height:auto}
+.top{display:flex;align-items:center;justify-content:space-between;padding-block:20px}
+.logo{display:flex;align-items:center;gap:12px;font:700 26px/1 var(--head);text-decoration:none}
+.logo img{width:40px;height:40px}
+.link{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:6px;font-weight:600}
+.link:hover{color:var(--accent-hi)}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:8px 24px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none}
+.btn:hover{background:var(--accent-hi)}
+.btn:active{transform:translateY(1px)}
+.hero{padding-block:clamp(28px,5vw,64px) 0}
+.hero .row{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:var(--gap);align-items:end;margin-bottom:clamp(28px,4vw,48px)}
+.hero .btn{margin-top:20px}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+figure{margin:0}
+figcaption{margin-top:12px;font-size:15px;color:var(--soft)}
+section{padding-block:clamp(64px,9vw,120px) 0}
+.side{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:var(--gap);align-items:center}
+.side h2,.phones h2{margin-bottom:16px}
+.full h2{margin-bottom:16px}.full p{margin-bottom:32px}
+.phones{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--gap);align-items:center}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+.pair .shot:last-child{margin-top:56px}
+.phones .link{margin-top:12px}
+dl{margin:0;border-top:1px solid var(--line)}
+dl div{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:8px var(--gap);padding-block:24px;border-bottom:1px solid var(--line)}
+dt{font:700 28px/1.1 var(--head)}
+dd{margin:0;color:var(--soft);max-width:54ch}
+.facts h2{margin-bottom:32px}
+footer{margin-top:clamp(72px,10vw,136px);border-top:1px solid var(--line);padding-block:36px 48px}
+footer .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:20px var(--gap)}
+footer p{font-size:15px;max-width:66ch}
+@media(max-width:820px){
+  body{font-size:17px}
+  .hero .row,.side,.phones,dl div,footer .in{grid-template-columns:minmax(0,1fr)}
+  .hero .row{gap:20px}
+  .pair{gap:12px}.pair .shot:last-child{margin-top:32px}
+}
+@media(prefers-reduced-motion:reduce){.btn:active{transform:none}}

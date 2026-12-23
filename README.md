@@ -1,1 +1,9 @@
-# fierro-vector
+# Fierro Vector
+
+Website for fierrovector.com (home page) and the phone app (`/app/`).
+
+The PC app is not in this repo. Never commit team codes, keys or driver data here.
+
+- `index.html` + `style.css`: home page. It has a `noindex` line to remove at launch.
+- `app/`: phone app. After any change, raise the number in `app/sw.js` (`fierro-1`) so phones pick it up.
+- `fonts/`: Saira Condensed and Albert Sans (SIL Open Font License, see `OFL.txt`).

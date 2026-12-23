@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fierro Vector: sim racing telemetry that tells you what to fix</title>
+<meta name="description" content="Records your laps in Le Mans Ultimate, Assetto Corsa Competizione and Assetto Corsa, then shows which corners cost you time and why.">
+<!-- Private testing: remove the next line at launch so search engines can list the site. -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0b12">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/saira-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="in top">
+  <a class="logo" href="./"><img src="icon.svg" alt="" width="40" height="40">Fierro Vector</a>
+  <a class="link" href="app/">Phone app</a>
+</header>
+<main>
+  <div class="hero in">
+    <div class="row">
+      <h1>Know which corner cost you</h1>
+      <div><p>Fierro Vector records your sim laps and tells you what to fix.</p>
+      <a class="btn" href="app/">Open the phone app</a></div>
+    </div>
+    <figure>
+      <div class="shot"><picture><source media="(max-width:820px)" srcset="img/lost-m.webp" width="620" height="520"><img src="img/lost.webp" width="1880" height="520" alt="The app's three biggest losses on a lap: 0.353 seconds at T2, 0.195 at T6 and 0.173 at T4, each with what to change and a drawing of the corner."></picture></div>
+      <figcaption>A real lap at Fuji Speedway, 0.438 seconds off the driver’s best.</figcaption>
+    </figure>
+  </div>
+  <section class="in side">
+    <div><h2>See it corner by corner</h2><p>Your line, brake point and minimum speed sit next to your best lap, with a grade and a fix in plain English.</p></div>
+    <div class="shot"><picture><source media="(max-width:820px)" srcset="img/corner-m.webp" width="962" height="707"><img src="img/corner.webp" loading="lazy" width="1880" height="912" alt="Corner view for T2: apex speed 79 mph against 91 on the best lap, with speed, throttle and brake traces."></picture></div>
+  </section>
+  <section class="in full">
+    <h2>The whole lap, laid over your best</h2>
+    <p>Speed, throttle, brake, steering, gears and track position, lined up by where you are on the track.</p>
+    <div class="shot"><picture><source media="(max-width:820px)" srcset="img/traces-m.webp" width="900" height="690"><img src="img/traces.webp" loading="lazy" width="1880" height="956" alt="Two laps compared as line charts, with the costliest corners marked."></picture></div>
+  </section>
+  <section class="in phones">
+    <div class="pair">
+      <div class="shot"><img src="img/phone-cmp.webp" loading="lazy" width="780" height="1600" alt="Phone app comparing two Watkins Glen laps on a track map."></div>
+      <div class="shot"><img src="img/phone-study.webp" loading="lazy" width="780" height="1600" alt="Phone app showing the braking zones at Watkins Glen."></div>
+    </div>
+    <div><h2>Study it away from the rig</h2><p>Your team's best laps sync to your phone. Compare two, learn the brake points, then quiz yourself.</p>
+    <a class="link" href="app/">Open the phone app</a></div>
+  </section>
+  <section class="in facts">
+    <h2>What you need to know</h2>
+    <dl>
+      <div><dt>Games</dt><dd>Le Mans Ultimate, Assetto Corsa Competizione and Assetto Corsa, on a Windows PC.</dd></div>
+      <div><dt>While you drive</dt><dd>A spoken engineer calls out where you lost time. An overlay shows your gap and next brake marker. Both can be turned off.</dd></div>
+      <div><dt>Wheel Safe</dt><dd>If your wheel shakes or your game stutters, one switch leaves only the lap recording running on your PC.</dd></div>
+      <div><dt>Getting it</dt><dd>It’s in private testing with a small team right now, so there’s no public download yet. The phone app needs a team code.</dd></div>
+    </dl>
+  </section>
+</main>
+<footer><div class="in">
+  <a class="logo" href="./">Fierro Vector</a>
+  <p>Built in San Antonio, Texas. Fierro Vector is an independent project. It isn’t made or endorsed by the makers of the games, tracks or cars it works with, and their names belong to their owners.</p>
+</div></footer>
+</body>
+</html>
