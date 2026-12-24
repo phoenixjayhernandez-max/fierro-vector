@@ -76,3 +76,5 @@ nav button{border:0;border-radius:0;background:none;display:flex;flex-direction:
 .lead{margin:24px 0}.lead h2{margin:0 0 6px;font-size:26px}.lead ul,.how{padding-left:20px;margin:10px 0}.lead li,.how li{margin:5px 0}.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.big{font-size:20px}.huge{font-size:42px;line-height:1.1;letter-spacing:-.03em;margin:8px 0}.fix .how{margin:6px 0 14px}.sect svg{margin:12px 0}.loss .num{font-size:18px}
 
 .loss.nz{grid-template-columns:minmax(0,1fr) auto}
+
+.late{margin:26px 0 30px}.late h2{margin-bottom:2px}.late>.mu{margin:0 0 8px}.lap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--rule)}.lap.out b{font-weight:500;opacity:.7}.late button{width:100%;margin-top:14px}

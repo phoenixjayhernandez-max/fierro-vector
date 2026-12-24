@@ -64,8 +64,12 @@ const cache=new Map();
 async function raw(l){const k=l.id+"|"+l.rev;let b=await store("get",k);if(!b){b=await rpc("ps_sync_get",{p_code:code,p_id:l.id});if(!b)throw new Error("gone");await store("put",b,k)}return b}
 const lasts={},told={};
 // Corner names come from the PC when it knows this track, so T5 is T5 on every screen. Otherwise corners count up.
-function names(g,track=sel.track){const C=told[track],o=g.zones.map((z,j)=>{const m=z.i/N*g.L,c=C?.map(c=>[Math.abs(c.d-m),c.n]).sort((a,b)=>a[0]-b[0])[0];return c&&c[0]<90?c[1]:null});
-  const ok=o.every(Boolean)&&new Set(o).size===o.length;return{full:g.zones.map((z,j)=>ok?o[j]:"Corner "+(j+1)),short:g.zones.map((z,j)=>ok&&/^T\d+[A-Z]?$/i.test(o[j])?o[j].slice(1):j+1)}}
+function names(g,track=sel.track){const C=told[track];if(!C)return{full:g.zones.map((z,j)=>"Corner "+(j+1)),short:g.zones.map((z,j)=>j+1)};
+  // each stretch takes the name of the PC's corner that's closest to its slowest point, and no name is used twice
+  const o=g.zones.map(()=>null),P=[];g.zones.forEach((z,j)=>{const m=z.i/N*g.L;C.forEach((c,k)=>{const d=Math.abs(c.d-m);if(d<90||m>=c.a&&m<=c.b)P.push([d,j,k])})});
+  const used=new Set;P.sort((a,b)=>a[0]-b[0]).forEach(([,j,k])=>{if(!o[j]&&!used.has(k)){o[j]=C[k].n;used.add(k)}});
+  const full=o.map((n,j)=>{if(n)return n;let k=j-1;while(k>=0&&!o[k])k--;return k<0?"Before "+(o.find(Boolean)||"the first corner"):"After "+o[k]});
+  return{full,short:o.map(n=>n&&/^T\d+[A-Z]?$/i.test(n)?n.slice(1):"")}}
 const mineOn=t=>best().find(T=>T.game+"|"+T.track===t)?.d[me];
 async function practice(t){const l=mineOn(t);if(!l)return null;const g=await load(l),p=g.meta.practice;if(!p||!Array.isArray(p.corners))return null;told[t]=p.corners;
   if(p.last?.ch?.d?.length>50&&lasts[t]?.of!==l.id+l.rev)lasts[t]={...l,id:"last:"+l.id,of:l.id+l.rev,lap_time:p.last.lap_time,last:1};return p}
@@ -237,8 +241,13 @@ async function home(id){
   const c=top.find(x=>!now||x!==now),lead=c?`<div class="lead"><h2>${plan&&now?"Next up: "+esc(c.n):`Work on ${esc(c.n)} first`}</h2><p>You usually lose <b>${c.lost.toFixed(2)}s</b> there against your own best lap.${c.what?` ${esc(c.what)}.`:""}</p>${todoOf(c).length?`<ul>${todoOf(c).map(t=>`<li>${t}</li>`).join("")}</ul>`:""}${c.fix?`<p>${esc(c.fix)}</p>`:""}<div class="btns"><button class="p" data-study="${c.d}">Study this corner</button>${plan&&now?"":`<button id="pset">Make it my focus</button>`}</div></div>`
     :p?`<div class="lead"><h2>You're consistent here</h2><p>No corner costs you much against your own best lap. To go faster, try something new: brake a little later at one corner and see if it sticks.</p></div>`
     :`<div class="lead"><h2>A few more laps</h2><p>After 4 clean laps here, this page shows which corners cost you the most. If you already have them, update Fierro Vector on your PC.</p></div>`;
+  const when=t=>{const d=new Date(t*1e3),n=new Date,y=new Date(n-864e5),c=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});return(d.toDateString()===n.toDateString()?"Today":d.toDateString()===y.toDateString()?"Yesterday":d.toLocaleDateString([],{month:"short",day:"numeric"}))+", "+c};
+  const off=t=>{const d=t-l.lap_time;return Math.abs(d)<.0005?"your best":(d>0?"+":"-")+Math.abs(d).toFixed(2)+"s"};
+  const S=p?.session,Q=p?.runs?.[p.runs.length-1],cmpBtn=lasts[sel.track]?`<button id="lastcmp">Race your last clean lap against your best</button>`:"";
+  const fresh=S?.laps?.length?`<section class="late"><h2>Your latest laps</h2><p class="mu">${when(S.at)}</p>${S.laps.map(x=>`<div class="lap${x.ok?"":" out"}"><span><b class="num">${fmt(x.t)}</b><br><span class="mu sm">${x.ok?x.at_worst?`Lost the most at ${esc(x.at_worst)}, ${x.lost.toFixed(2)}s`:x.best?"Your best lap here":"Clean lap":"Invalid, so it doesn't count"}</span></span><span class="num ${x.ok?"":"mu"}">${off(x.t)}</span></div>`).join("")}${cmpBtn}</section>`
+    :Q?`<section class="late"><h2>Your latest laps</h2><p class="mu">${when(Q.at)}</p><div class="lap"><span>Best lap</span><span class="num"><b>${fmt(Q.best)}</b> ${off(Q.best)}</span></div>${lasts[sel.track]?`<div class="lap"><span>Last clean lap</span><span class="num"><b>${fmt(lasts[sel.track].lap_time)}</b> ${off(lasts[sel.track].lap_time)}</span></div>`:""}<div class="lap"><span>Average of ${Q.laps} clean lap${Q.laps===1?"":"s"}</span><span class="num"><b>${fmt(Q.avg)}</b></span></div>${cmpBtn}</section>`:"";
   const R=p?.runs||[],df=R.length>1?R[0].avg-R[R.length-1].avg:0,ideal=p&&l.lap_time-p.ideal>.02;
-  M.innerHTML=`<div class="field">${pick}${map}<p class="row"><span class="mu">Your best lap</span><b class="num big">${fmt(l.lap_time)}</b></p></div>${focus()}${lead}
+  M.innerHTML=`<div class="field">${pick}${map}<p class="row"><span class="mu">Your best lap</span><b class="num big">${fmt(l.lap_time)}</b></p></div>${fresh}${focus()}${lead}
   ${ls.get("how")==="1"?"":`<div class="fix"><h3>How to use this</h3>${HOW}<button id="hk">Got it</button></div>`}
   ${top.length>1?`<h2>Where your time goes</h2>${top.map((x,j)=>`<button class="loss${tn?" nz":""}" data-study="${x.d}">${tn?"":`<span class="zn">${j+1}</span>`}<span><b>${esc(x.n)}</b>${x.what?`<br><span class="mu sm">${esc(x.what)}</span>`:""}</span><span class="num bad">+${x.lost.toFixed(2)}s</span></button>`).join("")}<p class="mu sm">Typical loss over your last ${p.laps} clean laps, against your own best.${hot.length?" The first "+hot.length+" are red on the map.":""}</p>`:""}
   ${ideal?`<div class="sect"><h3>The lap you already have in you</h3><p class="num huge">${fmt(p.ideal)}</p><p class="mu">That's your best run through every corner, in one lap. It's ${(l.lap_time-p.ideal).toFixed(2)}s quicker than your best.</p></div>`:""}
@@ -248,6 +257,7 @@ async function home(id){
   document.querySelectorAll("[data-study]").forEach(b=>b.onclick=()=>{const d=+b.dataset.study,z=g.zones.map((z,j)=>[Math.abs(z.i-at(d)),j]).sort((a,b)=>a[0]-b[0])[0];zi=z?z[1]:0;sel.s=l.id;mode="guide";q=round=null;view="study";draw();scrollTo(0,0)});
   if($("#pset"))$("#pset").onclick=async()=>{const r=await saveMe({plan:{...mine().plan,[sel.track]:{n:c.n,d:c.d,from:c.lost,at:p.at}}});draw();scrollTo(0,0);toast(r===true?`${c.n} is your focus`:savedMsg(r))};
   if($("#pdone"))$("#pdone").onclick=async()=>{const pl={...mine().plan};delete pl[sel.track];await saveMe({plan:pl});draw();scrollTo(0,0)};
+  if($("#lastcmp"))$("#lastcmp").onclick=()=>{sel.a=lasts[sel.track].id;sel.b=l.id;view="cmp";draw();scrollTo(0,0)};
   if($("#hk"))$("#hk").onclick=()=>{ls.set("how","1");draw()};
   if($("#nh"))$("#nh").onclick=()=>{ls.set("nohint","1");draw()};if($("#ins"))$("#ins").onclick=async()=>{const e=installEvt;installEvt=null;e.prompt();await e.userChoice;draw()};
 }
