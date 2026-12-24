@@ -234,7 +234,7 @@ async function home(id){
   if(id!==run)return;
   const top=p?p.corners.filter(c=>c.lost>=.02).sort((a,b)=>b.lost-a.lost).slice(0,5):[],hot=top.slice(0,3),at=d=>Math.min(N-1,Math.round(d/g.L*N)),plan=mine().plan?.[sel.track],now=plan&&p?.corners.find(c=>Math.abs(c.d-plan.d)<60);
   const tn=hot.every(c=>/^T\d+[A-Z]?$/i.test(c.n));
-  const map=mapSVG(g,{zones:hot.map(c=>({i:at(c.d)})),names:tn?hot.map(c=>c.n.slice(1)):null,col:i=>hot.some(c=>i>=at(c.a)&&i<=at(c.b))?"var(--lose)":""});
+  const map=mapSVG(g,{c1:"var(--acc)",zones:hot.map(c=>({i:at(c.d)})),names:tn?hot.map(c=>c.n.slice(1)):null,col:i=>hot.some(c=>i>=at(c.a)&&i<=at(c.b))?"var(--lose)":""});
   const hint=!standalone&&ls.get("nohint")!=="1"?`<div class="fix"><h3>Put this on your Home Screen</h3><p>${iOS?"In Safari, tap Share, then Add to Home Screen.":installEvt?"It opens like a normal app and works with no signal.":"In your browser menu, tap Add to Home screen."}</p><div class="row">${installEvt?`<button class="p" id="ins">Install</button>`:""}<button id="nh">Not now</button></div></div>`:"";
   const focus=()=>{if(!plan||!now)return"";const fresh=p.at>plan.at,ok=now.lost<=plan.from/2;
     return`<div class="fix"><h3>Your focus: ${esc(plan.n)}</h3>${fresh?`<p>You were losing <b>${plan.from.toFixed(2)}s</b> here. Now it's <b class="${now.lost<plan.from?"good":"bad"}">${Math.max(0,now.lost).toFixed(2)}s</b>.</p><p>${ok?"That worked. Pick the next one.":now.lost<plan.from?"It's coming down. Stay on it.":"Not yet. Open Study and check your brake point again."}</p>`:`<p>You're losing <b>${plan.from.toFixed(2)}s</b> here. Get it under <b>${(plan.from/2).toFixed(2)}s</b>. This updates after your next run.</p>`}<div class="btns"><button class="p" data-study="${now.d}">Study it</button><button id="pdone">${fresh&&ok?"Done":"Stop"}</button></div></div>`};
@@ -490,7 +490,46 @@ async function sync(first){
     else{$("#sync").textContent=navigator.onLine?"Unable to connect":"Offline, saved laps";if(first&&!ls.get("code")){code=null;draw.err="Unable to connect. Check your signal and try again.";draw()}}return false}
   finally{busy=false;if(!synced){synced=true;if(!me&&as&&code)draw()}}
 }
+// ---- Live: while you drive, your PC sends where you are and each lap as you cross the line
+let live=null,liveAt=0,liveKey="",liveWas=false,liveTrack="",liveG=null,awake=null;
+const liveOn=()=>live?.on&&Date.now()-liveAt<45000;
+// Laps from this run stay up until the full breakdown has arrived for them.
+function liveShown(){if(!live||!code||!me||want||view!=="home")return false;if(liveOn())return true;if(!live.laps.length)return false;
+  const l=mineOn(live.game+"|"+live.track),x=l&&cache.get(l.id+"|"+l.rev)?.meta.practice?.session;return!(x&&x.at>=live.laps[0].at-2)}
+async function pollLive(){
+  let next=12000;
+  if(document.hidden||!code||!me||want||view!=="home")next=1500;
+  else try{const t0=Date.now(),r=await rpc("ps_live_get",{p_code:code,p_driver:me}),d=r?.data;
+    if(d&&Array.isArray(d.laps)){live={...d,laps:d.laps.filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.at))};liveAt=(t0+Date.now())/2-(+r.age||0)*1000}else live=null;
+    const on=liveOn(),k=live&&live.game+"|"+live.track;
+    if(on){next=3000;if(liveTrack!==live.s&&mineOn(k)){liveTrack=live.s;if(sel.track!==k){sel={track:k,a:"",b:"",s:""};draw()}}}
+    if(liveWas&&!on)for(const w of[20000,40000,80000])setTimeout(()=>sync(),w);
+    liveWas=on;
+    if(on&&!awake&&navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>{awake=w;w.onrelease=()=>awake=null}).catch(()=>{});if(!on&&awake)awake.release();
+    const l=live&&mineOn(k);liveG=l?await load(l).catch(()=>null):null;paintLive()}
+  catch(e){next=30000}
+  setTimeout(pollLive,next)}
+function paintLive(){
+  const E=$("#live"),show=liveShown();E.hidden=!show;document.body.classList.toggle("islive",show&&live.game+"|"+live.track===sel.track);if(!show){liveKey="";return}
+  const on=liveOn(),l=mineOn(live.game+"|"+live.track),best=l?.lap_time,k=JSON.stringify([on,live.laps,live.lap,live.pit,live.bad,live.s,best]);
+  if(k!==liveKey){liveKey=k;
+    const off=x=>{if(!best||!x.ok)return"";const d=x.t-best;return d<-.0005?"New best":Math.abs(d)<.0005?"your best":"+"+d.toFixed(2)+"s"};
+    E.innerHTML=`<div class="row"><h2>${on?"On track now":"Your run"}</h2><span class="mu">${esc(shortTrack(live.track||""))}${on&&live.lap?`, lap ${+live.lap}`:""}</span></div>
+    ${on?`<div class="lv"><b class="num" id="lt">0:00.0</b><span class="num" id="ld"></span></div><p class="mu sm">${live.pit?"In the pits":live.bad?"This lap won't count":live.ref?`Gap to ${best&&Math.abs(live.ref-best)<.002?"your best":fmt(live.ref)}`:"First lap here"}</p>`:`<p class="mu">${live.on?"Lost touch with your PC. Your laps are still being saved there.":"The corner breakdown gets here about a minute after you stop."}</p>`}
+    ${live.laps.slice(0,5).map(x=>`<div class="lap${x.ok?"":" out"}"><span><b class="num">${fmt(x.t)}</b><br><span class="mu sm">Lap ${+x.no}${x.ok?"":", invalid"}</span></span><span class="num${off(x)==="New best"?" good":""}">${off(x)}</span></div>`).join("")||(on?`<p class="mu sm">Your first lap shows here when you cross the line.</p>`:"")}${live.laps.length>5?`<p class="mu sm">${(+live.n||live.laps.length)-5} earlier in this run</p>`:""}`}
+}
+function tickLive(){
+  if($("#live").hidden!==!liveShown())paintLive();
+  if(view!=="home")return;if(!liveOn()){$("#dot")?.setAttribute("visibility","hidden");return}
+  const ago=Math.min(6,(Date.now()-liveAt)/1000),t=(live.t||0)+ago,T=$("#lt"),D=$("#ld");if(!T)return paintLive();
+  T.textContent=live.pit?"In pits":Math.floor(t/60)+":"+(t%60).toFixed(1).padStart(4,"0");
+  const dl=live.delta;D.textContent=live.pit||dl==null?"":(dl>0?"+":dl<0?"-":"")+Math.abs(dl).toFixed(2);D.className="num "+(dl>0?"bad":dl<0?"good":"");
+  const dot=$("#dot");if(!dot||!liveG||sel.track!==live.game+"|"+live.track||live.d==null)return;
+  // between messages the dot keeps moving at the pace of your best lap
+  let i=Math.min(N-1,Math.max(0,Math.round(live.d/liveG.L*N)));const to=liveG.t[i]+ago;while(i<N-1&&liveG.t[i]<to)i++;
+  const p=mapSVG.P(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility",live.pit?"hidden":"visible")}
 $("#nav").onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(v){view=v;pickC=null;prof="";editing=false;draw();scrollTo(0,0)}};
 holdCode();draw();if(code)sync();
+if(!DEMO||DEMO.live){pollLive();setInterval(()=>{if(!document.hidden)tickLive()},200)}
 setInterval(()=>{if(!document.hidden)sync()},60000);addEventListener("online",()=>sync());document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 if(!DEMO&&"serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

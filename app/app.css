@@ -78,3 +78,4 @@ nav button{border:0;border-radius:0;background:none;display:flex;flex-direction:
 .loss.nz{grid-template-columns:minmax(0,1fr) auto}
 
 .late{margin:26px 0 30px}.late h2{margin-bottom:2px}.late>.mu{margin:0 0 8px}.lap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--rule)}.lap.out b{font-weight:500;opacity:.7}.late button{width:100%;margin-top:14px}
+#live{background:var(--tag);border-bottom:1px solid var(--rule);padding:18px max(18px,calc(50vw - 342px)) 14px}#live h2{margin:0}#live>p{margin:4px 0 12px}.lv{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-top:8px}.lv b{font:600 44px/1.1 var(--hd);letter-spacing:-.02em}#ld{font-size:28px;font-weight:600}.islive .late{display:none}
