@@ -131,10 +131,10 @@ function mapSVG(g,o={}){
   const x0=Math.min(...g.x),x1=Math.max(...g.x),z0=Math.min(...g.z),z1=Math.max(...g.z),turn=(z1-z0)>(x1-x0)*1.1,E=o.pad??44;
   const W=turn?z1-z0:x1-x0,H=turn?x1-x0:z1-z0,k=Math.min(600/W,400/H),at=(g,i)=>{const a=g.x[i]-x0,b=g.z[i]-z0;return turn?[b*k+E,(H-a)*k+E]:[a*k+E,b*k+E]},P=i=>at(g,i);
   const pts=(a,b,st=4)=>{let d="";for(let i=a;i<=b;i+=st){const p=P(i%N);d+=(d?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)}return d},line=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
-  let s=line(pts(0,N)+"Z","var(--ink)",o.w||(o.focus?5:8));
+  let s=line(pts(0,N-(g.open?1:0))+(g.open?"":"Z"),"var(--ink)",o.w||(o.focus?5:8));
   if(o.col){let run=null,c0="";for(let i=0;i<=N;i+=4){const c=i<N?o.col(i):"";if(c!==c0){if(run!==null&&c0)s+=line(pts(run,i),c0,o.thin?6:8);run=i;c0=c}}}
   if(o.focus)s+=line(pts(o.focus.from,o.focus.to),"var(--ink)",13)+line(pts(o.focus.from,o.focus.to),"var(--tag)",4);
-  const q=P(0),v=P(6),n=Math.hypot(v[0]-q[0],v[1]-q[1])||1,nx=-(v[1]-q[1])/n*13,ny=(v[0]-q[0])/n*13;if(!o.bare)s+=`<path d="M${q[0]-nx} ${q[1]-ny}L${q[0]+nx} ${q[1]+ny}" stroke="var(--ink)" stroke-width="3"/>`;
+  const q=P(0),v=P(6),n=Math.hypot(v[0]-q[0],v[1]-q[1])||1,nx=-(v[1]-q[1])/n*13,ny=(v[0]-q[0])/n*13;if(!o.bare&&!g.open)s+=`<path d="M${q[0]-nx} ${q[1]-ny}L${q[0]+nx} ${q[1]+ny}" stroke="var(--ink)" stroke-width="3"/>`;
   (o.zones||[]).forEach((z,j)=>{if(o.only!=null&&o.only!==j)return;const p=P(z.i);
     s+=o.irons?`<g class="cn" role="button" tabindex="0" data-c="${j}" aria-pressed="${j===pickC}" style="color:${col(o.irons[j])}" aria-label="${esc(o.names?o.names[j]:"Corner "+(j+1))}, ${esc(nm(o.irons[j]))}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})${o.zones.length>11?" scale(.64)":""}"><circle class="halo" r="31"/><circle class="ring" r="24" fill="${col(o.irons[j])}"/><g transform="translate(-15.5 -15.5) scale(.31)">${iron(nm(o.irons[j]),people[o.irons[j]]?.iron??irony(o.irons[j]),"var(--bone)",8).replace("<svg",'<svg width="100" height="100"')}</g></g>`
     :`<circle cx="${p[0]}" cy="${p[1]}" r="15" fill="var(--ink)"/><text x="${p[0]}" y="${p[1]+6}" text-anchor="middle" font-size="17" fill="var(--tag)">${o.names?o.names[j]:j+1}</text>`});
@@ -491,6 +491,15 @@ async function sync(first){
     else{$("#sync").textContent=navigator.onLine?"Unable to connect":"Offline, saved laps";if(first&&!ls.get("code")){code=null;draw.err="Unable to connect. Check your signal and try again.";draw()}}return false}
   finally{busy=false;if(!synced){synced=true;if(!me&&as&&code)draw()}}
 }
+// The track's shape from the PC, for a track this phone has no lap on. Turned into the same form as a lap.
+let shapeKey="",shapeG=null;
+function shapeOf(d){
+  const src=d?.map||(d?.on&&d.path)||"";if(!src)return null;if(src===shapeKey)return shapeG;shapeKey=src;shapeG=null;
+  const p=src.split(";").map(x=>x.split(",").map(Number)).filter(x=>x.length>1&&x.every(Number.isFinite)),n=p.length;if(n<20)return null;
+  const open=!d.map,g={L:+d.L||1,open,x:[],z:[],t:[],zones:[]},end=d.laps[0]?.t||0,f=d.game==="LMU"?-1:1;
+  for(let k=0;k<N;k++){const u=open?k/(N-1)*(n-1):k/N*n,i=Math.min(n-1,Math.floor(u)),q=u-i,a=p[i],b=p[i+1]||(open?a:p[0]);
+    g.x[k]=f*(a[0]+(b[0]-a[0])*q);g.z[k]=a[1]+(b[1]-a[1])*q;g.t[k]=open?0:p[i+1]?a[2]+(b[2]-a[2])*q:a[2]+q*(p[1][2]-p[0][2])}
+  return shapeG=g}
 // ---- Team radio: watch a teammate live and send short calls. Their engineer reads them out.
 let racing=[],rd=null;
 const CALLS=["Box this lap","Stay out","Push now","Save fuel","Save your tires","Faster car behind, let it by","Yellow flag ahead","Track is clear","Last lap","Nice lap"];
@@ -505,7 +514,7 @@ function radioView(){
   <form id="rq"><label for="rx">Say something else</label><div class="row"><input id="rx" maxlength="80" autocomplete="off" enterkeyhint="send" required placeholder="Gap behind is 4 seconds"><button class="p">Send</button></div></form><div id="rl" role="log" aria-label="Calls sent"></div><h2>Gas and brake</h2><canvas id="rc" height="70" role="img" aria-label="Gas and brake over the last 12 seconds"></canvas><div class="facts" id="rf"></div><div id="rh"></div>`;
   $("#rb").onclick=()=>{rd=null;view="team";draw();scrollTo(0,0)};
   M.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>say(b.dataset.call));$("#rq").onsubmit=e=>{e.preventDefault();const x=$("#rx"),v=x.value.trim();if(v)say(v).then(ok=>{if(ok)x.value=""})};
-  const T=best().find(t=>t.game+"|"+t.track===R.k),l=T?.d[R.who]||T?.rows[0];if(l)load(l).then(g=>{if(rd!==R||view!=="radio"||!$("#rm"))return;R.g=g;R.best=T.d[R.who]?.lap_time;$("#rm").innerHTML=mapSVG(g,{c1:"var(--acc)"})}).catch(()=>{});
+  const T=best().find(t=>t.game+"|"+t.track===R.k),l=T?.d[R.who]||T?.rows[0];R.has=!!l;if(l)load(l).then(g=>{if(rd!==R||view!=="radio"||!$("#rm"))return;R.g=g;R.best=T.d[R.who]?.lap_time;$("#rm").innerHTML=mapSVG(g,{c1:"var(--acc)"})}).catch(()=>{});
   clearTimeout(R.t);R.id=(R.id||0)+1;watch(R,R.id)}
 async function say(text){const R=rd;if(!R)return false;const now=Date.now();if(text===R.lastSay&&now-R.sentAt<1500)return false;R.sentAt=now;R.lastSay=text; // a double tap sends once
 
@@ -517,6 +526,7 @@ async function watch(R,id){
   if(!document.hidden)try{const t0=Date.now(),r=await rpc("ps_live_watch",{p_code:code,p_driver:R.who,p_from:me});if(rd!==R||view!=="radio")return;
     R.err=0;R.d=r?.data||null;if(R.d){const d=R.d;R.at=(t0+Date.now())/2-(+r.age||0)*1000;
       if(Array.isArray(d.h)&&d.h.length&&R.batch!==d.lap+":"+d.h[d.h.length-1][0]){const e=d.h[d.h.length-1][0];R.batch=d.lap+":"+e;for(const p of d.h){const w=R.at-(e-p[0])*1000;if(w>R.last){R.q.push({w,t:p[0],d:p[1],v:p[2],g:p[5],th:p[3],br:p[4]});R.last=w}}R.q=R.q.filter(x=>x.w>Date.now()-20000)}
+      if(!R.has){const g=shapeOf(R.d);if(g&&g!==R.g&&$("#rm")){R.g=g;$("#rm").innerHTML=mapSVG(g,{c1:"var(--acc)"})}}
       paintRadio(R,r.calls||[])}else paintRadio(R,[])}
   catch(e){if((R.err=(R.err||0)+1)>2&&$("#rs"))$("#rs").textContent="Lost connection. Trying again."}
   R.t=setTimeout(()=>watch(R,id),2000)}
@@ -542,11 +552,12 @@ function tickRadio(){
   const f=b?Math.min(1,(at-a.w)/(b.w-a.w||1)):0,mix=k=>a[k]+((b?b[k]:a[k])-a[k])*f,wrap=b&&b.t<a.t,lt=wrap?a.t:mix("t");
   if(!d.pit)T.textContent=Math.floor(lt/60)+":"+(lt%60).toFixed(1).padStart(4,"0");
   $("#rv").textContent=mph(mix("v"));$("#rr").textContent=a.g>0?a.g:a.g<0?"R":"N";$("#r1").style.width=mix("th")*100+"%";$("#r2").style.width=mix("br")*100+"%";
-  if(dot&&R.g){const i=Math.min(N-1,Math.max(0,Math.round((wrap?a.d:mix("d"))/R.g.L*N))),p=mapSVG.P(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility","visible")}
+  if(dot&&R.g?.open){const p=mapSVG.P(N-1);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility","visible")}
+  else if(dot&&R.g){const i=Math.min(N-1,Math.max(0,Math.round((wrap?a.d:mix("d"))/R.g.L*N))),p=mapSVG.P(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility","visible")}
   const c=$("#rc"),z=devicePixelRatio||1,W=c.clientWidth,H=70;if(c.width!==Math.round(W*z)){c.width=Math.round(W*z);c.height=H*z}const x=c.getContext("2d"),css=getComputedStyle(document.documentElement);x.setTransform(z,0,0,z,0,0);x.clearRect(0,0,W,H);x.lineWidth=2;x.lineJoin="round";
   for(const[k,v]of[["th","--gr"],["br","--rd"]]){x.strokeStyle=css.getPropertyValue(v);x.beginPath();let up=true;for(const p of R.q.slice(0,j+2)){if(p.w<at-12000)continue;const X=W-(at-p.w)/12000*W,Y=H-3-(H-6)*p[k];up?x.moveTo(X,Y):x.lineTo(X,Y);up=false}x.stroke()}}
 // ---- Live: while you drive, your PC sends where you are and each lap as you cross the line
-let live=null,liveAt=0,liveKey="",liveWas=false,liveTrack="",liveG=null,awake=null;
+let liveNew=false,others="",live=null,liveAt=0,liveKey="",liveWas=false,liveTrack="",liveG=null,liveMap="",liveP=null,awake=null;
 const liveOn=()=>live?.on&&Date.now()-liveAt<45000;
 // Laps from this run stay up until the full breakdown has arrived for them.
 function liveShown(){if(!live||!code||!me||want||view!=="home")return false;if(liveOn())return true;if(!live.laps.length)return false;
@@ -558,32 +569,36 @@ async function pollLive(){
   else try{const t0=Date.now(),r=await rpc("ps_live_get",{p_code:code,p_driver:me}),d=r?.data;
     if(d&&Array.isArray(d.laps)){live={...d,laps:d.laps.filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.at))};liveAt=(t0+Date.now())/2-(+r.age||0)*1000}else live=null;
     const on=liveOn(),k=live&&live.game+"|"+live.track;
-    if(on){next=3000;if(liveTrack!==live.s&&mineOn(k)){liveTrack=live.s;if(sel.track!==k){sel={track:k,a:"",b:"",s:""};draw()}}}
+    if(on)next=3000;if(live&&liveTrack!==live.s&&mineOn(k)){liveTrack=live.s;if(sel.track!==k){sel={track:k,a:"",b:"",s:""};draw()}}
     if(liveWas&&!on)for(const w of[20000,40000,80000])setTimeout(()=>sync(),w);
     liveWas=on;
     if(on&&!awake&&navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>{awake=w;w.onrelease=()=>awake=null}).catch(()=>{});if(!on&&awake)awake.release();
-    const l=live&&mineOn(k);liveG=l?await load(l).catch(()=>null):null;paintLive()}
+    const l=live&&mineOn(k);liveG=l?await load(l).catch(()=>null):shapeOf(live);liveNew=!!live&&!l;paintLive()}
   catch(e){next=30000}
   setTimeout(pollLive,next)}
 function paintLive(){
-  const E=$("#live"),show=liveShown();E.hidden=!show;document.body.classList.toggle("islive",show&&live.game+"|"+live.track===sel.track);if(!show){liveKey="";return}
-  const on=liveOn(),l=mineOn(live.game+"|"+live.track),best=l?.lap_time,k=JSON.stringify([on,live.laps,live.lap,live.pit,live.bad,live.s,best]);
+  const E=$("#live"),show=liveShown();E.hidden=!show;document.body.classList.toggle("islive",show&&live.game+"|"+live.track===sel.track);document.body.classList.toggle("newtrack",show&&liveNew&&!!laps.length&&others!==live.s);if(!show){liveKey="";return}
+  const on=liveOn(),l=mineOn(live.game+"|"+live.track),best=l?.lap_time,few=l?!!cache.get(l.id+"|"+l.rev)&&!cache.get(l.id+"|"+l.rev).meta.practice:live.laps.filter(x=>x.ok).length<4,k=JSON.stringify([few,on,live.laps,live.lap,live.pit,live.bad,live.s,best]);
   if(k!==liveKey){liveKey=k;
     const off=x=>{if(!best||!x.ok)return"";const d=x.t-best;return d<-.0005?"New best":Math.abs(d)<.0005?"your best":"+"+d.toFixed(2)+"s"};
-    E.innerHTML=`<div class="row"><h2>${on?"On track now":"Your run"}</h2><span class="mu">${esc(shortTrack(live.track||""))}${on&&live.lap?`, lap ${+live.lap}`:""}</span></div>
-    ${on?`<div class="lv"><b class="num" id="lt">0:00.0</b><span class="num" id="ld"></span></div><p class="mu sm">${live.pit?"In the pits":live.bad?"This lap won't count":live.ref?`Gap to ${best&&Math.abs(live.ref-best)<.002?"your best":fmt(live.ref)}`:"First lap here"}</p>`:`<p class="mu">${live.on?"Lost touch with your PC. Your laps are still being saved there.":"The corner breakdown gets here about a minute after you stop."}</p>`}
-    ${live.laps.slice(0,5).map(x=>`<div class="lap${x.ok?"":" out"}"><span><b class="num">${fmt(x.t)}</b><br><span class="mu sm">Lap ${+x.no}${x.ok?"":", invalid"}</span></span><span class="num${off(x)==="New best"?" good":""}">${off(x)}</span></div>`).join("")||(on?`<p class="mu sm">Your first lap shows here when you cross the line.</p>`:"")}${live.laps.length>5?`<p class="mu sm">${(+live.n||live.laps.length)-5} earlier in this run</p>`:""}`}
+    liveMap="";E.innerHTML=`<div class="row"><h2>${on?"On track now":"Your run"}</h2><span class="mu">${esc(shortTrack(live.track||""))}${on&&live.lap?`, lap ${+live.lap}`:""}</span></div>
+    ${on?`<div class="lv"><b class="num" id="lt">0:00.0</b><span class="num" id="ld"></span></div><p class="mu sm">${live.pit?"In the pits":live.bad?"This lap won't count":live.ref?`Gap to ${best&&Math.abs(live.ref-best)<.002?"your best":fmt(live.ref)}`:"First lap here"}</p>`:`<p class="mu">${live.on?"Lost touch with your PC. Your laps are still being saved there.":few?"You get a corner breakdown here after 4 clean laps.":"The corner breakdown gets here about a minute after you stop."}</p>`}
+    <div id="lm"></div>${live.laps.slice(0,5).map(x=>`<div class="lap${x.ok?"":" out"}"><span><b class="num">${fmt(x.t)}</b><br><span class="mu sm">Lap ${+x.no}${x.ok?"":", invalid"}</span></span><span class="num${off(x)==="New best"?" good":""}">${off(x)}</span></div>`).join("")||(on?`<p class="mu sm">Your first lap shows here when you cross the line.</p>`:"")}${live.laps.length>5?`<p class="mu sm">${(+live.n||live.laps.length)-5} earlier in this run</p>`:""}${liveNew&&laps.length?`<button class="wide" id="ot2">${others===live.s?"Hide your other tracks":"Show your other tracks"}</button>`:""}`;
+    if($("#ot2"))$("#ot2").onclick=()=>{others=others===live.s?"":live.s;liveKey="";paintLive()}}
+  // a track with no clean lap yet gets its map here; otherwise the big map below follows you
+  const m=liveNew&&liveG?shapeKey:"";if(m!==liveMap&&$("#lm")){const keep=mapSVG.P;liveMap=m;$("#lm").innerHTML=m?mapSVG(liveG,{c1:"var(--acc)"}).replace('id="dot"','id="ldot"').replace('id="dot2"',""):"";liveP=m?mapSVG.P:null;mapSVG.P=keep}
 }
 function tickLive(){
   if($("#live").hidden!==!liveShown())paintLive();
-  if(view!=="home")return;if(!liveOn()){$("#dot")?.setAttribute("visibility","hidden");return}
+  if(view!=="home")return;if(!liveOn()){for(const q of["#dot","#ldot"])$(q)?.setAttribute("visibility","hidden");return}
   const ago=Math.min(6,(Date.now()-liveAt)/1000),t=(live.t||0)+ago,T=$("#lt"),D=$("#ld");if(!T)return paintLive();
   T.textContent=live.pit?"In pits":Math.floor(t/60)+":"+(t%60).toFixed(1).padStart(4,"0");
   const dl=live.delta;D.textContent=live.pit||dl==null?"":(dl>0?"+":dl<0?"-":"")+Math.abs(dl).toFixed(2);D.className="num "+(dl>0?"bad":dl<0?"good":"");
-  const dot=$("#dot");if(!dot||!liveG||sel.track!==live.game+"|"+live.track||live.d==null)return;
+  const own=liveNew&&liveP,dot=$(own?"#ldot":"#dot");if(!dot||!liveG||!own&&sel.track!==live.game+"|"+live.track||live.d==null)return;
+  const at=own||mapSVG.P;if(liveG.open){const p=at(N-1);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility","visible");return}
   // between messages the dot keeps moving at the pace of your best lap
   let i=Math.min(N-1,Math.max(0,Math.round(live.d/liveG.L*N)));const to=liveG.t[i]+ago;while(i<N-1&&liveG.t[i]<to)i++;
-  const p=mapSVG.P(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility",live.pit?"hidden":"visible")}
+  const p=at(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility",live.pit?"hidden":"visible")}
 $("#nav").onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(v){view=v;pickC=null;prof="";editing=false;draw();scrollTo(0,0)}};
 holdCode();draw();if(code)sync();
 if(!DEMO||DEMO.live){pollLive();setInterval(()=>{if(!document.hidden){tickLive();tickRadio()}},100)}
