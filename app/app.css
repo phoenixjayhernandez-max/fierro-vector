@@ -77,8 +77,20 @@ nav button{border:0;border-radius:0;background:none;display:flex;flex-direction:
 
 .loss.nz{grid-template-columns:minmax(0,1fr) auto}
 
-.late{margin:26px 0 30px}.late h2{margin-bottom:2px}.late>.mu{margin:0 0 8px}.lap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--rule)}.lap.out b{font-weight:500;opacity:.7}.late button{width:100%;margin-top:14px}
-#live{background:var(--tag);border-bottom:1px solid var(--rule);padding:18px max(18px,calc(50vw - 342px)) 14px}#live h2{margin:0}#live>p{margin:4px 0 12px}.lv{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-top:8px}.lv b{font:600 44px/1.1 var(--hd);letter-spacing:-.02em}#ld{font-size:28px;font-weight:600}.islive .late{display:none}
+.lap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 0;border-top:1px solid var(--rule)}.lap.out b{font-weight:500;opacity:.7}
+#live{background:var(--tag);border-bottom:1px solid var(--rule);padding:18px max(18px,calc(50vw - 342px)) 14px}#live h2{margin:0}#live>p{margin:4px 0 12px}.lv{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-top:8px}.lv b{font:600 44px/1.1 var(--hd);letter-spacing:-.02em}#ld{font-size:28px;font-weight:600}
 .who .go{margin-left:auto;color:var(--acc);font-weight:600;font-size:14px;text-align:right}.tel{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:22px;align-items:center;margin:4px 0 12px}.tel b{display:block;font:600 28px/1.1 var(--hd);min-width:2ch}.tel>div>span{font-size:14px;color:var(--soot)}.bars{display:grid;gap:8px}.bars>span{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px}.bars i{display:block;height:10px;border-radius:3px;background:var(--steel);overflow:hidden}.bars i i{width:0;background:var(--gr)}.bars #r2{background:var(--rd)}#rc{display:block;width:100%;height:70px}#rg{font-size:28px;font-weight:600}.calls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:14px 0 20px}.calls button{min-height:56px;text-align:left}#rq .row{gap:10px;align-items:stretch}#rl{margin-top:16px}button:disabled{opacity:.45;cursor:default}
 #rm svg{max-height:160px}#rm .map{margin:0}#ot .who{border-top:0;min-height:70px}
-.newtrack #m{display:none}#lm .map{margin:4px 0 14px}#live button{margin-top:10px}
+#lm .map{margin:4px 0 14px}#live button{margin-top:10px}
+/* one job per screen */
+.driving #m{display:none}
+.home .map{margin:4px 0 14px}.home .map svg{max-height:230px}.stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}.stats span{display:block;font-size:14px;color:var(--soot)}.stats b{font-size:19px}
+.lead{margin:22px 0 26px}.lead h2{margin:0;font-size:22px}.lead p{margin:4px 0 0}.lead .big{font-size:22px}
+button.tx{border:0;background:none;color:var(--acc);padding:8px 0}button.tx:hover{background:none;text-decoration:underline}.btns{align-items:center;gap:10px 24px}
+.ln{display:grid;grid-template-columns:var(--w,58px) minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:48px;padding:6px 0;border:0;border-top:1px solid var(--rule);border-radius:0;background:none;text-align:left;font-weight:400}.list .ln:first-child{border-top:0}.ln b{font-weight:600}.ln .mu{font-size:15px}.ln.out b{opacity:.6}.ln.out>:last-child{font-weight:400;font-size:14px;color:var(--soot)}button.ln:hover{background:none}button.ln:hover b{color:var(--acc)}
+.seg+*{margin-top:12px}.two2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#live .row{align-items:center}#live .lv{margin-top:4px}#live p{margin:2px 0 8px}#live #lm .map{margin:6px 0 10px}#lm svg{max-height:250px}
+.cnav{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;text-align:center;margin:16px 0 8px}.cnav h2{margin:0}.cnav button{padding:0;font-size:26px;line-height:1}#cs svg{max-height:290px}#cs{min-height:20px}#gc .facts{gap:18px 16px}.facts span:first-child:not(:last-child){margin-bottom:2px}
+.more{border-top:1px solid var(--rule);margin-top:20px}.sw1{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px}
+#gc+.more{margin-top:8px}.calls{margin:16px 0 10px;gap:8px}.calls button{min-height:48px;padding:6px 12px;font-size:15px}#rl{margin-top:4px}#rl .lap{padding:8px 0}.tel{margin:0}.field:has(#rm){padding-bottom:16px}
+.field:has([data-mode]) .map svg{max-height:190px}

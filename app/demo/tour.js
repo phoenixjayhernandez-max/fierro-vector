@@ -4,8 +4,7 @@
   const when=(q,f,n=40)=>{const e=el(q);if(e)f(e);else if(n)setTimeout(()=>when(q,f,n-1),100)};
   const S=[
     ["This is your home page","You're Alex, a made-up driver at Circuit of the Americas. The corner that costs you the most is at the top, measured against your own best lap, with what to do about it.",()=>tab("home")],
-    ["Learn that corner","Study shows where you brake, how slow you get and which gear. Swipe through every corner.",mode("guide")],
-    ["See your brake points","Every braking zone up close, with how far out the brakes go on.",mode("brake")],
+    ["Learn that corner","Study shows one corner at a time: where you brake, how slow you get and which gear. Swipe for the next one.",mode("guide")],
     ["Quiz yourself","Ten questions on your own lap, for when you're away from the rig.",mode("quiz")],
     ["Race your best lap","Your last lap against your best. Press Race it and watch where it gets away.",()=>tab("cmp")],
     ["Bring friends if you want","You don't need them. If they join, you can see who's fastest through each corner and take it back.",()=>tab("team")]];

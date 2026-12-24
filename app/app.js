@@ -125,7 +125,7 @@ function fix(){ // keep the picks valid: race your last clean lap against your b
 }
 const lapName=l=>`${l.driver===me?l.last?"Your last lap":"Your best":nm(l.driver)}, ${fmt(l.lap_time)}, ${car(l.car)}`;
 const pickTrack=()=>`<div><select id="st" aria-label="Track">${best().map(T=>{const k=T.game+"|"+T.track;return`<option value="${esc(k)}"${k===sel.track?" selected":""}>${esc(shortTrack(T.track))}</option>`}).join("")}</select></div>`;
-const pickLap=(id,lab,w)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-w="${w}">${onTrack().map(l=>`<option value="${esc(l.id)}"${l.id===sel[w]?" selected":""}>${esc(lapName(l))}</option>`).join("")}</select></div>`;
+const pickLap=(id,lab,w,brief)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-w="${w}">${onTrack().map(l=>`<option value="${esc(l.id)}"${l.id===sel[w]?" selected":""}>${esc(brief?`${l.driver===me?l.last?"Last":"Best":nm(l.driver)} ${fmt(l.lap_time)}`:lapName(l))}</option>`).join("")}</select></div>`;
 
 function mapSVG(g,o={}){
   const x0=Math.min(...g.x),x1=Math.max(...g.x),z0=Math.min(...g.z),z1=Math.max(...g.z),turn=(z1-z0)>(x1-x0)*1.1,E=o.pad??44;
@@ -133,9 +133,9 @@ function mapSVG(g,o={}){
   const pts=(a,b,st=4)=>{let d="";for(let i=a;i<=b;i+=st){const p=P(i%N);d+=(d?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)}return d},line=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
   let s=line(pts(0,N-(g.open?1:0))+(g.open?"":"Z"),"var(--ink)",o.w||(o.focus?5:8));
   if(o.col){let run=null,c0="";for(let i=0;i<=N;i+=4){const c=i<N?o.col(i):"";if(c!==c0){if(run!==null&&c0)s+=line(pts(run,i),c0,o.thin?6:8);run=i;c0=c}}}
-  if(o.focus)s+=line(pts(o.focus.from,o.focus.to),"var(--ink)",13)+line(pts(o.focus.from,o.focus.to),"var(--tag)",4);
+  if(o.focus)s+=line(pts(o.focus.from,o.focus.to),"var(--ink)",13)+line(pts(o.focus.from,o.focus.to),"var(--btn)",6);
   const q=P(0),v=P(6),n=Math.hypot(v[0]-q[0],v[1]-q[1])||1,nx=-(v[1]-q[1])/n*13,ny=(v[0]-q[0])/n*13;if(!o.bare&&!g.open)s+=`<path d="M${q[0]-nx} ${q[1]-ny}L${q[0]+nx} ${q[1]+ny}" stroke="var(--ink)" stroke-width="3"/>`;
-  (o.zones||[]).forEach((z,j)=>{if(o.only!=null&&o.only!==j)return;const p=P(z.i);
+  (o.zones||[]).forEach((z,j)=>{if(o.only!=null&&o.only!==j||!o.irons&&o.names&&o.names[j]==="")return;const p=P(z.i);
     s+=o.irons?`<g class="cn" role="button" tabindex="0" data-c="${j}" aria-pressed="${j===pickC}" style="color:${col(o.irons[j])}" aria-label="${esc(o.names?o.names[j]:"Corner "+(j+1))}, ${esc(nm(o.irons[j]))}" transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})${o.zones.length>11?" scale(.64)":""}"><circle class="halo" r="31"/><circle class="ring" r="24" fill="${col(o.irons[j])}"/><g transform="translate(-15.5 -15.5) scale(.31)">${iron(nm(o.irons[j]),people[o.irons[j]]?.iron??irony(o.irons[j]),"var(--bone)",8).replace("<svg",'<svg width="100" height="100"')}</g></g>`
     :`<circle cx="${p[0]}" cy="${p[1]}" r="15" fill="var(--ink)"/><text x="${p[0]}" y="${p[1]+6}" text-anchor="middle" font-size="17" fill="var(--tag)">${o.names?o.names[j]:j+1}</text>`});
   if(!o.bare)s+=`<g id="dot2" visibility="hidden"><circle r="13" fill="var(--tag)" stroke="${o.c2||"var(--ink)"}" stroke-width="6"/></g><g id="dot" visibility="hidden"><circle r="14" fill="${o.c1||"var(--ink)"}" stroke="var(--bone)" stroke-width="4"/></g>`;
@@ -226,6 +226,7 @@ function runsSVG(R){
   ln=(k,c,w)=>`<path d="${R.map((r,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(r[k]).toFixed(1)).join("")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>${R.map((r,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(r[k]).toFixed(1)}" r="5" fill="${c}"/>`).join("")}`;
   return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average and best lap for your last ${R.length} sessions. Average went from ${fmt(R[0].avg)} to ${fmt(R[R.length-1].avg)}.">${ln("avg","var(--edge)",3)}${ln("best","var(--acc)",4)}</svg><div class="lg"><span><i style="background:var(--acc)"></i>Best lap</span><span><i style="background:var(--edge)"></i>Average lap</span><span class="mu">Lower is faster</span></div>`;
 }
+let tab="corners";
 async function home(id){
   const T=best().filter(t=>t.d[me]);if(!T.length)return firstLap();
   if(!T.some(t=>t.game+"|"+t.track===sel.track))sel={track:key(laps.filter(l=>l.driver===me).pop()),a:"",b:"",s:""};
@@ -236,31 +237,29 @@ async function home(id){
   const top=p?p.corners.filter(c=>c.lost>=.02).sort((a,b)=>b.lost-a.lost).slice(0,5):[],hot=top.slice(0,3),at=d=>Math.min(N-1,Math.round(d/g.L*N)),plan=mine().plan?.[sel.track],now=plan&&p?.corners.find(c=>Math.abs(c.d-plan.d)<60);
   const tn=hot.every(c=>/^T\d+[A-Z]?$/i.test(c.n));
   const map=mapSVG(g,{c1:"var(--acc)",zones:hot.map(c=>({i:at(c.d)})),names:tn?hot.map(c=>c.n.slice(1)):null,col:i=>hot.some(c=>i>=at(c.a)&&i<=at(c.b))?"var(--lose)":""});
-  const hint=!standalone&&ls.get("nohint")!=="1"?`<div class="fix"><h3>Put this on your Home Screen</h3><p>${iOS?"In Safari, tap Share, then Add to Home Screen.":installEvt?"It opens like a normal app and works with no signal.":"In your browser menu, tap Add to Home screen."}</p><div class="row">${installEvt?`<button class="p" id="ins">Install</button>`:""}<button id="nh">Not now</button></div></div>`:"";
-  const focus=()=>{if(!plan||!now)return"";const fresh=p.at>plan.at,ok=now.lost<=plan.from/2;
-    return`<div class="fix"><h3>Your focus: ${esc(plan.n)}</h3>${fresh?`<p>You were losing <b>${plan.from.toFixed(2)}s</b> here. Now it's <b class="${now.lost<plan.from?"good":"bad"}">${Math.max(0,now.lost).toFixed(2)}s</b>.</p><p>${ok?"That worked. Pick the next one.":now.lost<plan.from?"It's coming down. Stay on it.":"Not yet. Open Study and check your brake point again."}</p>`:`<p>You're losing <b>${plan.from.toFixed(2)}s</b> here. Get it under <b>${(plan.from/2).toFixed(2)}s</b>. This updates after your next run.</p>`}<div class="btns"><button class="p" data-study="${now.d}">Study it</button><button id="pdone">${fresh&&ok?"Done":"Stop"}</button></div></div>`};
-  const c=top.find(x=>!now||x!==now),lead=c?`<div class="lead"><h2>${plan&&now?"Next up: "+esc(c.n):`Work on ${esc(c.n)} first`}</h2><p>You usually lose <b>${c.lost.toFixed(2)}s</b> there against your own best lap.${c.what?` ${esc(c.what)}.`:""}</p>${todoOf(c).length?`<ul>${todoOf(c).map(t=>`<li>${t}</li>`).join("")}</ul>`:""}${c.fix?`<p>${esc(c.fix)}</p>`:""}<div class="btns"><button class="p" data-study="${c.d}">Study this corner</button>${plan&&now?"":`<button id="pset">Make it my focus</button>`}</div></div>`
-    :p?`<div class="lead"><h2>You're consistent here</h2><p>No corner costs you much against your own best lap. To go faster, try something new: brake a little later at one corner and see if it sticks.</p></div>`
-    :`<div class="lead"><h2>A few more laps</h2><p>After 4 clean laps here, this page shows which corners cost you the most. If you already have them, update Fierro Vector on your PC.</p></div>`;
+  const c=(now&&now.lost>=.02?now:null)||top[0],mineNow=c&&c===now,step=mineNow&&p.at>plan.at?`You started at ${plan.from.toFixed(2)}s.`:mineNow?`Get it under ${(plan.from/2).toFixed(2)}s.`:"";
+  const lead=c?`<section class="lead"><div class="row"><h2>${mineNow?`Your focus: ${esc(c.n)}`:`Work on ${esc(c.n)}`}</h2><b class="num bad big">+${c.lost.toFixed(2)}s</b></div><p class="mu">${esc(c.what||"Your biggest loss here")}. ${step}</p>${todoOf(c).length?`<ul>${todoOf(c).slice(0,2).map(t=>`<li>${t}</li>`).join("")}</ul>`:c.fix?`<p>${esc(c.fix)}</p>`:""}<div class="btns"><button class="p" data-study="${c.d}">Study ${esc(c.n)}</button>${mineNow?`<button class="tx" id="pdone">Stop focusing</button>`:`<button class="tx" id="pset">Make it my focus</button>`}</div></section>`
+    :p?`<section class="lead"><h2>You're consistent here</h2><p class="mu">No corner costs you much. Try braking a little later at one corner and see if it sticks.</p></section>`
+    :`<section class="lead"><h2>A few more laps</h2><p class="mu">After 4 clean laps here, you'll see which corners cost you the most.</p></section>`;
   const when=t=>{const d=new Date(t*1e3),n=new Date,y=new Date(n-864e5),c=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});return(d.toDateString()===n.toDateString()?"Today":d.toDateString()===y.toDateString()?"Yesterday":d.toLocaleDateString([],{month:"short",day:"numeric"}))+", "+c};
   const off=t=>{const d=t-l.lap_time;return Math.abs(d)<.0005?"your best":(d>0?"+":"-")+Math.abs(d).toFixed(2)+"s"};
-  const S=p?.session,Q=p?.runs?.[p.runs.length-1],cmpBtn=lasts[sel.track]?`<button id="lastcmp">Race your last clean lap against your best</button>`:"";
-  const fresh=S?.laps?.length?`<section class="late"><h2>Your latest laps</h2><p class="mu">${when(S.at)}</p>${S.laps.map(x=>`<div class="lap${x.ok?"":" out"}"><span><b class="num">${fmt(x.t)}</b><br><span class="mu sm">${x.ok?x.at_worst?`Lost the most at ${esc(x.at_worst)}, ${x.lost.toFixed(2)}s`:x.best?"Your best lap here":"Clean lap":"Invalid, so it doesn't count"}</span></span><span class="num ${x.ok?"":"mu"}">${off(x.t)}</span></div>`).join("")}${cmpBtn}</section>`
-    :Q?`<section class="late"><h2>Your latest laps</h2><p class="mu">${when(Q.at)}</p><div class="lap"><span>Best lap</span><span class="num"><b>${fmt(Q.best)}</b> ${off(Q.best)}</span></div>${lasts[sel.track]?`<div class="lap"><span>Last clean lap</span><span class="num"><b>${fmt(lasts[sel.track].lap_time)}</b> ${off(lasts[sel.track].lap_time)}</span></div>`:""}<div class="lap"><span>Average of ${Q.laps} clean lap${Q.laps===1?"":"s"}</span><span class="num"><b>${fmt(Q.avg)}</b></span></div>${cmpBtn}</section>`:"";
-  const R=p?.runs||[],df=R.length>1?R[0].avg-R[R.length-1].avg:0,ideal=p&&l.lap_time-p.ideal>.02;
-  M.innerHTML=`<div class="field">${pick}${map}<p class="row"><span class="mu">Your best lap</span><b class="num big">${fmt(l.lap_time)}</b></p></div>${fresh}${focus()}${lead}
-  ${ls.get("how")==="1"?"":`<div class="fix"><h3>How to use this</h3>${HOW}<button id="hk">Got it</button></div>`}
-  ${top.length>1?`<h2>Where your time goes</h2>${top.map((x,j)=>`<button class="loss${tn?" nz":""}" data-study="${x.d}">${tn?"":`<span class="zn">${j+1}</span>`}<span><b>${esc(x.n)}</b>${x.what?`<br><span class="mu sm">${esc(x.what)}</span>`:""}</span><span class="num bad">+${x.lost.toFixed(2)}s</span></button>`).join("")}<p class="mu sm">Typical loss over your last ${p.laps} clean laps, against your own best.${hot.length?" The first "+hot.length+" are red on the map.":""}</p>`:""}
-  ${ideal?`<div class="sect"><h3>The lap you already have in you</h3><p class="num huge">${fmt(p.ideal)}</p><p class="mu">That's your best run through every corner, in one lap. It's ${(l.lap_time-p.ideal).toFixed(2)}s quicker than your best.</p></div>`:""}
-  ${R.length>1?`<div class="sect"><h3>${df>.05?`Your average lap is ${df.toFixed(2)}s quicker`:df<-.05?`Your average lap is ${(-df).toFixed(2)}s slower`:"Your pace is holding steady"}</h3><p class="mu">Over your last ${R.length} sessions here.</p>${runsSVG(R)}</div>`:""}
-  ${hint}`;
+  // laps from the run you just finished show right away; the PC's version, with corners, replaces them
+  const S=p?.session,Q=p?.runs?.[p.runs.length-1],R=p?.runs||[],L0=live&&!liveOn()&&live.game+"|"+live.track===sel.track&&live.laps.length&&!(S&&S.at>=live.laps[0].at-2)?{at:live.laps[0].at,laps:live.laps}:S;
+  const lastBest=L0?.laps?.length?Math.min(...L0.laps.filter(x=>x.ok).map(x=>x.t)):Q?.best,ideal=p&&l.lap_time-p.ideal>.02,df=R.length>1?R[0].avg-R[R.length-1].avg:0;
+  const stat=(n,v)=>`<div><span>${n}</span><b class="num">${v}</b></div>`;
+  const tabs={corners:top.length?`<div class="list" style="--w:${tn?"46px":"112px"}">${top.map(x=>`<button class="ln" data-study="${x.d}"><b>${esc(x.n)}</b><span class="mu">${esc(x.what||"")}</span><span class="num bad">+${x.lost.toFixed(2)}s</span></button>`).join("")}</div><p class="mu sm">Usual loss against your best, over your last ${p.laps} clean laps.</p>`:`<p class="mu">Your corners show up here after 4 clean laps.</p>`,
+    laps:L0?.laps?.length?`<p class="mu sm">${when(L0.at)}</p><div class="list" style="--w:84px">${L0.laps.slice(0,10).map(x=>`<div class="ln${x.ok?"":" out"}"><b class="num">${fmt(x.t)}</b><span class="mu">${x.ok?x.at_worst?`Lost most at ${esc(x.at_worst)}`:x.best||Math.abs(x.t-l.lap_time)<.0005?"Your best":"":"Doesn't count"}</span><span class="num">${x.ok&&Math.abs(x.t-l.lap_time)>.0005?off(x.t):""}</span></div>`).join("")}</div>`
+      :Q?`<p class="mu sm">${when(Q.at)}</p><div class="list" style="--w:84px"><div class="ln"><b class="num">${fmt(Q.best)}</b><span class="mu">Best that run</span><span class="num">${Math.abs(Q.best-l.lap_time)>.0005?off(Q.best):""}</span></div><div class="ln"><b class="num">${fmt(Q.avg)}</b><span class="mu">Average of ${Q.laps}</span><span class="num">${off(Q.avg)}</span></div></div>`:`<p class="mu">Your laps show up here after your next run.</p>`,
+    progress:R.length>1?`<p><b>${df>.05?`Your average is ${df.toFixed(2)}s quicker`:df<-.05?`Your average is ${(-df).toFixed(2)}s slower`:"Your pace is steady"}</b> <span class="mu">over ${R.length} runs here</span></p>${runsSVG(R)}${ideal?`<p class="mu sm">Possible is your best run through every corner, put together. It's ${(l.lap_time-p.ideal).toFixed(2)}s under your best.</p>`:""}`:`<p class="mu">Your progress shows up here after 2 runs.</p>`};
+  if(lasts[sel.track])tabs.laps+=`<button class="tx" id="lastcmp">Race your last clean lap against your best</button>`;
+  M.innerHTML=`<div class="field home">${pick}${map}<div class="stats">${stat("Best",fmt(l.lap_time))}${Number.isFinite(lastBest)?stat("Last run",fmt(lastBest)):""}${ideal?stat("Possible",fmt(p.ideal)):""}</div></div>${lead}
+  <div class="seg" role="group" aria-label="Show">${[["corners","Corners"],["laps","Laps"],["progress","Progress"]].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${n}</button>`).join("")}</div>${Object.keys(tabs).map(k=>`<div data-pane="${k}"${k===tab?"":" hidden"}>${tabs[k]}</div>`).join("")}`;
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",x===b));document.querySelectorAll("[data-pane]").forEach(x=>x.hidden=x.dataset.pane!==tab)});
   bind();
   document.querySelectorAll("[data-study]").forEach(b=>b.onclick=()=>{const d=+b.dataset.study,z=g.zones.map((z,j)=>[Math.abs(z.i-at(d)),j]).sort((a,b)=>a[0]-b[0])[0];zi=z?z[1]:0;sel.s=l.id;mode="guide";q=round=null;view="study";draw();scrollTo(0,0)});
   if($("#pset"))$("#pset").onclick=async()=>{const r=await saveMe({plan:{...mine().plan,[sel.track]:{n:c.n,d:c.d,from:c.lost,at:p.at}}});draw();scrollTo(0,0);toast(r===true?`${c.n} is your focus`:savedMsg(r))};
   if($("#pdone"))$("#pdone").onclick=async()=>{const pl={...mine().plan};delete pl[sel.track];await saveMe({plan:pl});draw();scrollTo(0,0)};
   if($("#lastcmp"))$("#lastcmp").onclick=()=>{sel.a=lasts[sel.track].id;sel.b=l.id;view="cmp";draw();scrollTo(0,0)};
-  if($("#hk"))$("#hk").onclick=()=>{ls.set("how","1");draw()};
-  if($("#nh"))$("#nh").onclick=()=>{ls.set("nohint","1");draw()};if($("#ins"))$("#ins").onclick=async()=>{const e=installEvt;installEvt=null;e.prompt();await e.userChoice;draw()};
 }
 // ---- Who holds each corner
 // The fastest lap decides where the corners start and end, then everyone is timed over the same stretch.
@@ -359,6 +358,7 @@ function meView(){
   const n=laps.filter(l=>l.driver===me).length;
   M.innerHTML=profile(me)+`<button class="wide" id="ed" style="margin-top:0">Edit profile</button>
   <h2>Look</h2><div class="seg" role="group" aria-label="Look">${["Auto","Light","Dark"].map(x=>`<button data-look="${x.toLowerCase()}" aria-pressed="${x.toLowerCase()===look.now()}">${x}</button>`).join("")}</div><p class="mu sm">Auto follows your phone.</p>
+  <h2>Help</h2><details style="margin:0"><summary>How to use Fierro Vector</summary>${HOW}</details>${standalone?"":`<details style="margin:0"><summary>Put it on your Home Screen</summary><p class="mu">${iOS?"In Safari, tap Share, then Add to Home Screen.":"In your browser menu, tap Add to Home screen."}</p>${installEvt?`<button class="p" id="ins">Install</button>`:""}</details>`}
   <h2>Account</h2><div><p><b>${n?"Connected to your PC":"Waiting for your first lap"}</b><br><span class="mu sm">Signed in as ${esc(me)}, the name on your PC</span></p>
   <details style="margin:0"><summary>Change PIN</summary><form id="cp"><label for="c0">Current PIN</label><input id="c0" ${PIN}><label for="c1">New PIN, 4 to 8 numbers</label><input id="c1" ${PIN}><p class="sm bad" id="cpe" role="alert"></p><button class="wide">Change PIN</button></form></details>
   <button id="sw" class="wide">Sign out</button><button id="out" class="wide">Disconnect this phone</button><p class="mu sm">Neither one deletes your account or laps.</p></div>`;
@@ -366,6 +366,7 @@ function meView(){
   const unsent=async b=>{const r=await pushMe();if(r===true||b.dataset.sure)return false;b.dataset.sure="1";b.textContent="Changes not synced yet. Tap again to lose them";return true};
   $("#sw").onclick=async e=>{if(await unsent(e.target))return;for(const k of["dirty","me","pin"])ls.del(k);me=pin="";await pullPeople();draw();scrollTo(0,0)};
   $("#cp").onsubmit=async e=>{e.preventDefault();const a=$("#c0").value,b=$("#c1").value;try{const r=await rpc("ps_member_pin",{p_code:code,p_driver:me,p_pin:a,p_new:b});if(r.status==="ok"){pin=b;ls.set("pin",b);pushMe();draw();toast("PIN changed")}else $("#cpe").textContent=r.status==="none"?"Your sign-in hasn't synced yet. Try again when you have signal.":pinErr(r.status)}catch(x){$("#cpe").textContent="Unable to connect, so your PIN didn't change. Check your signal and try again."}};
+  if($("#ins"))$("#ins").onclick=async()=>{const e=installEvt;installEvt=null;e.prompt();await e.userChoice;draw()};
   let armed=false;$("#out").onclick=async e=>{if(await unsent(e.target))return;if(!armed&&!e.target.dataset.sure){armed=true;$("#out").textContent="Tap again to disconnect";return}for(const k of["code","laps","me","people","seen","dirty","pin","as"])ls.del(k);code=null;me=pin=as="";laps=[];people={};seen=null;cache.clear();await store("clear");history.replaceState(null,"",location.pathname);$("#sync").textContent="";view="home";draw()};
 }
 function bind(){
@@ -386,13 +387,12 @@ function cmpView(a,b){
   const nA=A.driver===me?A.last?"Your last lap":"Your best":nm(A.driver),nB=B.driver===me?B.last?"Your last lap":"Your best":nm(B.driver),who=B.driver===me?B.last?"your last lap":"your best lap":nm(B.driver),df=a.t.map((t,i)=>t-b.t[i]);
   const ls2=b.zones.map((z,j)=>({j,...why(a,b,z)})).filter(x=>x.loss>.03).sort((x,y)=>y.loss-x.loss).slice(0,5);
   const cA=col(A.driver),cB=A.driver===B.driver?"var(--alt)":col(B.driver);
-  M.innerHTML=`<div class="field">${pickTrack()}<div class="two">${pickLap("sa","This lap",'a')}${pickLap("sb","Against","b")}</div>
+  M.innerHTML=`<div class="field">${pickTrack()}<div class="two">${pickLap("sa",`<i class="sw1" style="background:${cA}"></i>This lap`,"a",1)}${pickLap("sb",`<i class="sw1" style="border:3px solid ${cB}"></i>Against`,"b",1)}</div>
   ${mapSVG(b,{zones:b.zones,names:names(b).short,c1:cA,c2:cB,col:i=>{const d=df[Math.min(N-1,i+18)]-df[Math.max(0,i-18)];return d>.015?"var(--lose)":d<-.015?"var(--gain)":""}})}
   <div class="race"><button class="p" id="play">Race it</button><p id="rd" class="num"></p></div><input type="range" id="sc" min="0" max="${N-1}" value="${cmpAt||0}" aria-label="Move around the lap">
-  <div class="lg"><span><i style="background:${cA};height:14px;width:14px;border-radius:50%"></i>${esc(nA)} ${fmt(A.lap_time)}</span><span><i style="border:4px solid ${cB};height:14px;width:14px;border-radius:50%"></i>${esc(nB)} ${fmt(B.lap_time)}</span></div><p class="sm">Red is where ${A.driver===me?"you lose":esc(nm(A.driver))+" loses"} time. Green is where ${A.driver===me?"you gain":"they gain"} it.</p></div>
-  <h2>${A.lap_time>B.lap_time?`${(A.lap_time-B.lap_time).toFixed(3)}s to find`:"Where time is still lost"}</h2>${ls2.length?ls2.map(x=>`<button class="loss" data-z="${x.j}"><span class="zn">${names(b).short[x.j]}</span><span><b>${x.head}</b>${x.w.length?`<br><span class="mu sm">${esc(x.w[0][0].toUpperCase()+x.w.join(", ").slice(1))}</span>`:""}</span><span class="num bad" style="font-size:20px">+${x.loss.toFixed(2)}s</span></button>`).join(""):`<p class="mu">This lap doesn't lose much to ${esc(who)} at any one corner.</p>`}
-  <div class="sect"><h3 style="margin-bottom:12px">Side by side</h3>${chart("Gap (up is time lost)",[{v:df,c:"var(--ink)"}],100,"s")}${chart("Speed",[{v:b.spd.map(v=>v*.621371),c:cB},{v:a.spd.map(v=>v*.621371),c:cA}],150," mph")}${chart("Brake",[{v:b.brk.map(v=>v*100),c:cB},{v:a.brk.map(v=>v*100),c:cA}],90,"%")}${chart("Throttle",[{v:b.thr.map(v=>v*100),c:cB},{v:a.thr.map(v=>v*100),c:cA}],90,"%")}</div>
-  <button class="wide" id="one">See this lap by itself</button>`;
+  <p class="sm mu">Red is time lost. Green is time gained.</p></div>
+  <h2>${A.lap_time>B.lap_time?`${(A.lap_time-B.lap_time).toFixed(3)}s to find`:"Where time is still lost"}</h2><div class="list" style="--w:${names(b).short.every((x,j)=>x||/^(Before|After)/.test(names(b).full[j]))?"74px":"112px"}">${ls2.length?ls2.map(x=>`<button class="ln" data-z="${x.j}"><b>${esc(names(b).full[x.j])}</b><span class="mu">${x.w.length?esc(x.w[0][0].toUpperCase()+x.w[0].slice(1)):x.head}</span><span class="num bad">+${x.loss.toFixed(2)}s</span></button>`).join(""):`<p class="mu">This lap doesn't lose much to ${esc(who)} at any one corner.</p>`}</div>
+  <details class="more"><summary>Speed, brake and gas charts</summary>${chart("Gap (up is time lost)",[{v:df,c:"var(--ink)"}],100,"s")}${chart("Speed",[{v:b.spd.map(v=>v*.621371),c:cB},{v:a.spd.map(v=>v*.621371),c:cA}],150," mph")}${chart("Brake",[{v:b.brk.map(v=>v*100),c:cB},{v:a.brk.map(v=>v*100),c:cA}],90,"%")}${chart("Throttle",[{v:b.thr.map(v=>v*100),c:cB},{v:a.thr.map(v=>v*100),c:cA}],90,"%")}<button class="tx" id="one">See this lap by itself</button></details>`;
   // The other car is drawn where it was at the same moment on the clock, like a ghost.
   const at=mapSVG.at,idx=(g,t)=>{let l=0,h=N-1;while(l<h){const m=(l+h)>>1;g.t[m]<t?l=m+1:h=m}return l};
   bind();$("#one").onclick=()=>{view="lap";draw();scrollTo(0,0)};
@@ -400,7 +400,7 @@ function cmpView(a,b){
   $("#play").onclick=()=>{if(raf)return stopRace();const r=$("#sc");if(+r.value>=N-2)r.value=0;$("#play").textContent="Pause";let t=a.t[+r.value],last=performance.now();
     const go=now=>{t+=Math.min(.1,(now-last)/1000)*3;last=now;const i=idx(a,t);r.value=i;r.oninput();if(i>=N-1)return stopRace();raf=requestAnimationFrame(go)};raf=requestAnimationFrame(go)};
   cmpAt=null;
-  document.querySelectorAll(".loss").forEach(x=>x.onclick=()=>{const r=$("#sc");r.value=b.zones[+x.dataset.z].i;r.oninput();$(".map").scrollIntoView({behavior:"smooth",block:"center"})});
+  document.querySelectorAll(".ln[data-z]").forEach(x=>x.onclick=()=>{const r=$("#sc");r.value=b.zones[+x.dataset.z].i;r.oninput();$(".map").scrollIntoView({behavior:"smooth",block:"center"})});
 }
 function ask(g){
   const c=[];g.zones.forEach((z,j)=>{const f=facts(g,z);c.push({j,k:"gear",a:f.gear},{j,k:"min",a:Math.round(mph(f.min)/5)*5});if(f.dist>15)c.push({j,k:"brake",a:Math.round(f.dist*3.28084/50)*50})});
@@ -447,30 +447,24 @@ function cornerSVG(g,R,b,mates){
     o+=`<line x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(ex)}" y2="${f1(ey)}" stroke="${c}" stroke-width="1" stroke-opacity=".5"/><text x="${f1(best.cx)}" y="${f1(best.B[1]+14)}" text-anchor="middle" font-size="15" fill="${c}">${t}</text>${u?`<text x="${f1(best.cx)}" y="${f1(best.B[1]+28)}" text-anchor="middle" font-size="13" fill="var(--soot)">${u}</text>`:""}`}
   return`<svg viewBox="0 0 360 ${H.toFixed(0)}" role="img" aria-label="Close-up of corner ${b.j+1}. Brake at ${mph(b.f.entry)} mph, ${ft(b.f.dist)} feet before the slowest point.">${o}</svg>`;
 }
-async function brakeView(g,withMap){
-  const id=run,l=byId(sel.s),B=brakes(g),T=best().find(t=>t.game+"|"+t.track===sel.track),others=T.rows.filter(r=>r.driver!==l.driver);
-  const M2=[];for(const r of others)try{M2.push({l:r,g:await load(r)})}catch(e){}
-  let R=road(g);for(const r of onTrack()){if(R)break;try{R=road(await load(r))}catch(e){}}
-  if(id!==run||mode!=="brake")return;
-  const on=new Set();B.forEach(b=>{for(let i=b.f.brake;i<=b.off;i++)on.add(i)});
-  const cards=B.map(b=>{const near=M2.map((x,n)=>{const f=facts(x.g,b.z);return f.brake===null?null:{i:f.brake,c:col(x.l.driver),n:nm(x.l.driver),d:(f.brake-b.f.brake)*g.L/N}}).filter(Boolean);
-    return`<div class="bc"><div class="row"><h3>${esc(names(g).full[b.j])}</h3><span class="mu sm">Brakes ${ft(b.f.dist)} ft out</span></div>${R?cornerSVG(g,R,b,near):""}<div class="st"><div><b>${mph(b.f.entry)}</b><span>mph, ${ord(g.gear[Math.max(0,b.f.brake-1)])} gear</span></div><div><b>${Math.round(b.mx*100)}%</b><span>peak pedal</span></div><div><b>${ft((b.off-b.f.brake+1)*g.L/N)}</b><span>ft on brakes</span></div></div>${near.map(x=>`<p class="sm mate"><i style="background:${x.c}"></i><span>${esc(x.n)} brakes ${Math.abs(x.d)<5?"at about the same spot":ft(Math.abs(x.d))+" ft "+(x.d>0?"later":"earlier")}</span></p>`).join("")}</div>`}).join("");
-  M.innerHTML=withMap(mapSVG(g,{zones:B.map(b=>g.zones[b.j]),names:B.map(b=>names(g).short[b.j]),col:i=>{for(let k=0;k<6;k++)if(on.has(i+k))return"var(--lose)";return""}}))+`<div id="bp"><p class="mu" style="margin:16px 0">Red on the map is where ${esc(nm(l.driver))} is on the brakes. Feet are counted back from the slowest point.</p>
-  <div class="lg" style="margin-bottom:18px"><span><i style="background:var(--rd)"></i>braking</span><span><i style="background:var(--ink)"></i>coasting</span><span><i style="background:var(--gr)"></i>on the gas</span><span class="mu">Dashed lines are 100 ft apart</span></div><div class="bg">${cards||`<p class="mu">No real braking on this lap.</p>`}</div></div>`;
-  bind();bindModes(g);
-}
-let mode="brake";
+// The road up close at one corner, with friends' brake points if they've driven here.
+async function closeUp(g,b,z,l){
+  const id=run,j=zi,mates=[];let R=road(g);for(const r of onTrack()){if(R)break;try{R=road(await load(r))}catch(e){}}
+  const T=best().find(t=>t.game+"|"+t.track===sel.track);for(const r of T?T.rows.filter(r=>r.driver!==l.driver):[])try{const f=facts(await load(r),z);if(f.brake!==null)mates.push({i:f.brake,c:col(r.driver),n:nm(r.driver),d:(f.brake-b.f.brake)*g.L/N})}catch(e){}
+  if(id!==run||zi!==j||!$("#cs"))return;if(R)$("#cs").innerHTML=cornerSVG(g,R,b,mates);
+  $("#mt").innerHTML=mates.map(x=>`<p class="sm mate"><i style="background:${x.c}"></i><span>${esc(x.n)} brakes ${Math.abs(x.d)<5?"at about the same spot":ft(Math.abs(x.d))+" ft "+(x.d>0?"later":"earlier")}</span></p>`).join("")}
+let mode="guide";
 function swipe(el,next,prev){let x=null,y=0;el.addEventListener("touchstart",e=>{x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});el.addEventListener("touchend",e=>{if(x===null)return;const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;x=null;if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy))dx<0?next():prev()},{passive:true})}
 function studyView(g){
   const Z=g.zones;if(zi>=Z.length)zi=0;const l=byId(sel.s);
-  const top=`<div class="field">${pickTrack()}<div style="margin-top:12px">${pickLap("ss","Learn from this lap","s")}</div><div class="seg"><button data-mode="brake"${mode==="brake"?' class="p"':""}>Braking</button><button data-mode="guide"${mode==="guide"?' class="p"':""}>Guide</button><button data-mode="quiz"${mode==="quiz"?' class="p"':""}>Quiz</button></div><!--map--></div>`,withMap=m=>top.replace("<!--map-->",m);
+  const top=`<div class="field">${pickTrack()}<div class="seg two2"><button data-mode="guide" aria-pressed="${mode==="guide"}">Corners</button><button data-mode="quiz" aria-pressed="${mode==="quiz"}">Quiz</button></div><!--map--></div>`,withMap=m=>top.replace("<!--map-->",m);
   if(!Z.length){M.innerHTML=top+`<p class="mu">No slow corners found on this lap.</p>`}
-  else if(mode==="brake"){M.innerHTML=top+`<div class="sk" style="height:300px"></div>`;bind();bindModes(g);return brakeView(g,withMap)}
-  else if(mode==="guide"){const f=facts(g,Z[zi]);
-    M.innerHTML=withMap(mapSVG(g,{focus:Z[zi],zones:Z,only:zi,names:names(g).short}))+`<div id="gc" style="padding-top:18px"><div class="row"><h3>${esc(names(g).full[zi])}</h3><span class="mu sm">${esc(nm(l.driver))} ${fmt(l.lap_time)}</span></div>
-    <div class="facts">${f.dist>3?`<div><b>${ft(f.dist)} ft before</b><span>braking starts</span></div><div><b>${mph(f.entry)} mph</b><span>when braking starts</span></div>`:`<div><b>No real braking</b><span>a lift or a steady corner</span></div><div></div>`}<div><b>${mph(f.min)} mph</b><span>at the slowest point</span></div><div><b>${ord(f.gear)} gear</b><span>at the slowest point</span></div><div><b>${f.thrDist===null?"After this":f.thrDist<3?"Right away":ft(f.thrDist)+" ft after"}</b><span>back past half throttle</span></div><div><b>${f.time.toFixed(2)} s</b><span>through this section</span></div></div></div>
-    <div class="two"><button id="pv">Previous</button><button id="nx">Next</button></div><p class="mu sm">Swipe to move between corners.</p>`;for(const e of[$("#gc"),$(".map")])swipe(e,()=>$("#nx").click(),()=>$("#pv").click());
-    $("#pv").onclick=()=>{zi=(zi+Z.length-1)%Z.length;studyView(g)};$("#nx").onclick=()=>{zi=(zi+1)%Z.length;studyView(g)}}
+  else if(mode==="guide"){const z=Z[zi],f=facts(g,z),b=brakes(g).find(x=>x.j===zi),nms=names(g),n=nms.full[zi];
+    M.innerHTML=withMap(mapSVG(g,{focus:z,zones:Z,only:zi,names:nms.short}))+`<div id="gc"><div class="cnav"><button id="pv" aria-label="Previous corner">&#8249;</button><div><h2>${esc(n)}</h2><span class="mu sm">${zi+1} of ${Z.length}</span></div><button id="nx" aria-label="Next corner">&#8250;</button></div><div id="cs"></div>
+    <div class="facts">${f.dist>3?`<div><span>Brake</span><b>${ft(f.dist)} ft before</b><span>at ${mph(f.entry)} mph</span></div>`:`<div><span>Brake</span><b>Not needed</b><span>lift or hold steady</span></div>`}<div><span>Slowest point</span><b>${mph(f.min)} mph</b><span>${ord(f.gear)} gear</span></div><div><span>Back on the gas</span><b>${f.thrDist===null?"After this":f.thrDist<3?"Right away":ft(f.thrDist)+" ft after"}</b></div><div><span>Time through here</span><b>${f.time.toFixed(2)}s</b></div></div><div id="mt"></div></div>
+    ${onTrack().length>1?`<details class="more"><summary>Learn from another lap</summary>${pickLap("ss","Lap","s")}</details>`:""}`;
+    const go=d=>{zi=(zi+Z.length+d)%Z.length;studyView(g)};$("#pv").onclick=()=>go(-1);$("#nx").onclick=()=>go(1);swipe($("#gc"),()=>go(1),()=>go(-1));swipe($(".map"),()=>go(1),()=>go(-1));
+    if(b)closeUp(g,b,z,l)}
   else{if(!round)round={n:0,ok:0};
     if(round.n>=10&&q===null){const was=mine().quiz?.[sel.track],b=Math.max(was??0,round.ok);if(was==null||b>was)saveMe({quiz:{...mine().quiz,[sel.track]:b}});M.innerHTML=top+`<div style="padding:28px 0"><p class="mu">You got</p><h2 style="font-size:64px;margin:0">${round.ok} of 10</h2><p class="mu">Your best here is ${b}</p><button class="p wide" id="rg">Go again</button></div>`;$("#rg").onclick=()=>{round=null;studyView(g)}}
     else{if(!q)q=ask(g);
@@ -502,16 +496,16 @@ function shapeOf(d){
   return shapeG=g}
 // ---- Team radio: watch a teammate live and send short calls. Their engineer reads them out.
 let racing=[],rd=null;
-const CALLS=["Box this lap","Stay out","Push now","Save fuel","Save your tires","Faster car behind, let it by","Yellow flag ahead","Track is clear","Last lap","Nice lap"];
+const CALLS=["Box this lap","Stay out","Push now","Save fuel","Save your tires","Let the car behind by","Yellow flag ahead","Track is clear","Last lap","Nice lap"];
 function paintRacing(){const E=$("#ot");if(!E)return;const h=racing.map(x=>`<button class="who" data-r="${esc(x.driver)}">${face(x.driver,44)}<span><b>${esc(nm(x.driver))} is on track</b><br><span class="mu sm">${esc(shortTrack(x.track||""))}${x.lap?`, lap ${+x.lap}`:""}</span></span><span class="go">Get on the radio</span></button>`).join("");
   if(E.dataset.h===h)return;E.dataset.h=h;E.innerHTML=h;E.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const x=racing.find(y=>y.driver===b.dataset.r);rd={who:b.dataset.r,k:x.game+"|"+x.track,q:[],last:0,d:null};view="radio";draw();scrollTo(0,0)})}
 function radioView(){
   if(!rd){view="team";return draw()}const R=rd,n=esc(nm(R.who));
-  M.innerHTML=`<div class="field"><div class="row"><button id="rb">Leave radio</button><span class="mu" id="rw"></span></div><div class="row" style="margin-top:12px"><h2 style="margin:0">${n}</h2><span class="mu" id="rn"></span></div>
+  M.innerHTML=`<div class="field"><div class="row"><h2 style="margin:0">${n} <span class="mu" id="rw"></span></h2><button class="tx" id="rb">Leave</button></div><p class="mu sm" id="rn" style="margin:0"></p>
   <div class="lv"><b class="num" id="rt">Connecting</b><span class="num" id="rg"></span></div><p class="mu sm" id="rs" role="status"></p><div id="rm"></div>
   <div class="tel"><div><b class="num" id="rv">-</b><span>mph</span></div><div><b class="num" id="rr">-</b><span>gear</span></div><div class="bars" aria-label="Gas and brake"><span>Gas<i><i id="r1"></i></i></span><span>Brake<i><i id="r2"></i></i></span></div></div></div>
-  <h2>Send a call</h2><p class="mu sm" id="ri">${n} hears it about 3 seconds later, so don't use this for cars right alongside.</p><div class="calls">${CALLS.map(c=>`<button data-call="${c}">${c}</button>`).join("")}</div><div id="rtip"></div>
-  <form id="rq"><label for="rx">Say something else</label><div class="row"><input id="rx" maxlength="80" autocomplete="off" enterkeyhint="send" required placeholder="Gap behind is 4 seconds"><button class="p">Send</button></div></form><div id="rl" role="log" aria-label="Calls sent"></div><h2>Gas and brake</h2><canvas id="rc" height="70" role="img" aria-label="Gas and brake over the last 12 seconds"></canvas><div class="facts" id="rf"></div><div id="rh"></div>`;
+<div class="calls">${CALLS.map(c=>`<button data-call="${c}">${c}</button>`).join("")}</div><div id="rtip"></div>
+  <form id="rq"><label class="vh" for="rx">Say something else</label><div class="row"><input id="rx" maxlength="80" autocomplete="off" enterkeyhint="send" required placeholder="Say something else"><button class="p">Send</button></div></form><p class="mu sm" id="ri"></p><div id="rl" role="log" aria-label="Calls sent"></div><canvas id="rc" height="70" role="img" aria-label="Gas and brake over the last 12 seconds"></canvas><div class="facts" id="rf"></div><div id="rh"></div>`;
   $("#rb").onclick=()=>{rd=null;view="team";draw();scrollTo(0,0)};
   M.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>say(b.dataset.call));$("#rq").onsubmit=e=>{e.preventDefault();const x=$("#rx"),v=x.value.trim();if(v)say(v).then(ok=>{if(ok)x.value=""})};
   const T=best().find(t=>t.game+"|"+t.track===R.k),l=T?.d[R.who]||T?.rows[0];R.has=!!l;if(l)load(l).then(g=>{if(rd!==R||view!=="radio"||!$("#rm"))return;R.g=g;R.best=T.d[R.who]?.lap_time;$("#rm").innerHTML=mapSVG(g,{c1:"var(--acc)"})}).catch(()=>{});
@@ -536,12 +530,12 @@ function paintRadio(R,calls){
   put("#rn",d?esc(shortTrack(d.track||""))+(on&&d.lap?`, lap ${+d.lap}`:""):"");put("#rw",on&&d.place?`P${+d.place}`:"");
   put("#rs",!d?`${esc(nm(R.who))} isn't sharing live right now.`:!on?"Stopped. Calls work again once they're driving.":d.pit?"In the pits":d.bad?"This lap won't count":ref?`Gap to ${R.best&&Math.abs(ref-R.best)<.002?"their best, "+fmt(ref):fmt(ref)}`:"");
   put("#rf",on?[d.fuel!=null&&[(+d.fuel).toFixed(1),"laps of fuel left"],d.ve!=null&&[(+d.ve).toFixed(1),"laps of energy left"],d.tw!=null&&[Math.round(d.tw*100)+"%","left on the most worn tire"]].filter(Boolean).map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join(""):"");
-  const tip=on&&d.tip;put("#rtip",tip?`<div class="fix"><p>Last lap lost the most at <b>${esc(tip.n)}</b>, ${(+tip.lost).toFixed(2)}s.</p><button class="p wide" style="margin:10px 0 0">Tell them: ${esc(tip.n)}, ${esc(LOWER(tip.say))}</button></div>`:"");
+  const tip=on&&d.tip;put("#rtip",tip?`<button class="p wide" style="margin:0 0 10px">${esc(tip.n)}, ${esc(LOWER(tip.say))} <span class="sm">(+${(+tip.lost).toFixed(2)}s last lap)</span></button>`:"");
   const tb=$("#rtip button");if(tb)tb.onclick=()=>say(`${tip.n}, ${LOWER(tip.say)}`);
   M.querySelectorAll("[data-call],#rq button,#rtip button").forEach(b=>b.disabled=!on);
-  put("#ri",on&&d.voice===false?`${esc(nm(R.who))}'s voice is off, so calls only show on their screen.`:`${esc(nm(R.who))} hears it about 3 seconds later, so don't use this for cars right alongside.`);
-  put("#rl",calls.map(c=>`<div class="lap"><span>${esc(c.text)}${c.from!==me?`<br><span class="mu sm">${esc(nm(c.from))}</span>`:""}</span><span class="mu sm">${{heard:"Delivered",sent:"Sending",missed:"Missed"}[c.state]||""}</span></div>`).join(""));
-  put("#rh",d?.laps?.length?`<h2>This run</h2>`+d.laps.slice(0,5).map(x=>`<div class="lap${x.ok?"":" out"}"><span><b class="num">${fmt(x.t)}</b><br><span class="mu sm">Lap ${+x.no}${x.ok?"":", invalid"}</span></span></div>`).join(""):"")}
+  put("#ri",on&&d.voice===false?`${esc(nm(R.who))}'s voice is off, so calls only show on their screen.`:`${esc(nm(R.who))} hears it about 3 seconds later. Don't use it for cars right alongside.`);
+  put("#rl",calls.map(c=>`<div class="lap sm"><span>${esc(c.text)}${c.from!==me?`<br><span class="mu sm">${esc(nm(c.from))}</span>`:""}</span><span class="mu sm">${{heard:"Delivered",sent:"Sending",missed:"Missed"}[c.state]||""}</span></div>`).join(""));
+  put("#rh",d?.laps?.length?`<h2>This run</h2>`+`<div class="list" style="--w:58px">`+d.laps.slice(0,5).map(x=>`<div class="ln${x.ok?"":" out"}"><span class="mu">Lap ${+x.no}</span><b class="num">${fmt(x.t)}</b><span class="mu">${x.ok?"":"Doesn't count"}</span></div>`).join("")+`</div>`:"")}
 // Plays the pedals and speed back a few seconds late, so it moves smoothly instead of jumping every 2 seconds.
 function tickRadio(){
   const R=rd,T=$("#rt");if(!R||view!=="radio"||!T)return;const on=radioOn(R),G=$("#rg"),dot=$("#dot");
@@ -559,9 +553,8 @@ function tickRadio(){
 // ---- Live: while you drive, your PC sends where you are and each lap as you cross the line
 let liveNew=false,others="",live=null,liveAt=0,liveKey="",liveWas=false,liveTrack="",liveG=null,liveMap="",liveP=null,awake=null;
 const liveOn=()=>live?.on&&Date.now()-liveAt<45000;
-// Laps from this run stay up until the full breakdown has arrived for them.
-function liveShown(){if(!live||!code||!me||want||view!=="home")return false;if(liveOn())return true;if(!live.laps.length)return false;
-  const l=mineOn(live.game+"|"+live.track),x=l&&cache.get(l.id+"|"+l.rev)?.meta.practice?.session;return!(x&&x.at>=live.laps[0].at-2)}
+// Driving takes over Home. A run at a track with no clean lap yet stays up, because Home has nothing else for it.
+const liveShown=()=>!!(live&&code&&me&&!want&&view==="home"&&(liveOn()||live.laps.length&&!mineOn(live.game+"|"+live.track)));
 async function pollLive(){
   let next=12000;
   if(!document.hidden&&code&&me&&!want&&view==="team"){try{const r=await rpc("ps_live_team",{p_code:code,p_driver:me});racing=Array.isArray(r)?r:[];paintRacing()}catch(e){}return setTimeout(pollLive,8000)}
@@ -570,32 +563,32 @@ async function pollLive(){
     if(d&&Array.isArray(d.laps)){live={...d,laps:d.laps.filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.at))};liveAt=(t0+Date.now())/2-(+r.age||0)*1000}else live=null;
     const on=liveOn(),k=live&&live.game+"|"+live.track;
     if(on)next=3000;if(live&&liveTrack!==live.s&&mineOn(k)){liveTrack=live.s;if(sel.track!==k){sel={track:k,a:"",b:"",s:""};draw()}}
-    if(liveWas&&!on)for(const w of[20000,40000,80000])setTimeout(()=>sync(),w);
+    if(liveWas&&!on&&live&&mineOn(k)){tab="laps";draw()}if(liveWas&&!on)for(const w of[20000,40000,80000])setTimeout(()=>sync(),w);
     liveWas=on;
     if(on&&!awake&&navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>{awake=w;w.onrelease=()=>awake=null}).catch(()=>{});if(!on&&awake)awake.release();
     const l=live&&mineOn(k);liveG=l?await load(l).catch(()=>null):shapeOf(live);liveNew=!!live&&!l;paintLive()}
   catch(e){next=30000}
   setTimeout(pollLive,next)}
 function paintLive(){
-  const E=$("#live"),show=liveShown();E.hidden=!show;document.body.classList.toggle("islive",show&&live.game+"|"+live.track===sel.track);document.body.classList.toggle("newtrack",show&&liveNew&&!!laps.length&&others!==live.s);if(!show){liveKey="";return}
-  const on=liveOn(),l=mineOn(live.game+"|"+live.track),best=l?.lap_time,few=l?!!cache.get(l.id+"|"+l.rev)&&!cache.get(l.id+"|"+l.rev).meta.practice:live.laps.filter(x=>x.ok).length<4,k=JSON.stringify([few,on,live.laps,live.lap,live.pit,live.bad,live.s,best]);
-  if(k!==liveKey){liveKey=k;
-    const off=x=>{if(!best||!x.ok)return"";const d=x.t-best;return d<-.0005?"New best":Math.abs(d)<.0005?"your best":"+"+d.toFixed(2)+"s"};
-    liveMap="";E.innerHTML=`<div class="row"><h2>${on?"On track now":"Your run"}</h2><span class="mu">${esc(shortTrack(live.track||""))}${on&&live.lap?`, lap ${+live.lap}`:""}</span></div>
-    ${on?`<div class="lv"><b class="num" id="lt">0:00.0</b><span class="num" id="ld"></span></div><p class="mu sm">${live.pit?"In the pits":live.bad?"This lap won't count":live.ref?`Gap to ${best&&Math.abs(live.ref-best)<.002?"your best":fmt(live.ref)}`:"First lap here"}</p>`:`<p class="mu">${live.on?"Lost touch with your PC. Your laps are still being saved there.":few?"You get a corner breakdown here after 4 clean laps.":"The corner breakdown gets here about a minute after you stop."}</p>`}
-    <div id="lm"></div>${live.laps.slice(0,5).map(x=>`<div class="lap${x.ok?"":" out"}"><span><b class="num">${fmt(x.t)}</b><br><span class="mu sm">Lap ${+x.no}${x.ok?"":", invalid"}</span></span><span class="num${off(x)==="New best"?" good":""}">${off(x)}</span></div>`).join("")||(on?`<p class="mu sm">Your first lap shows here when you cross the line.</p>`:"")}${live.laps.length>5?`<p class="mu sm">${(+live.n||live.laps.length)-5} earlier in this run</p>`:""}${liveNew&&laps.length?`<button class="wide" id="ot2">${others===live.s?"Hide your other tracks":"Show your other tracks"}</button>`:""}`;
-    if($("#ot2"))$("#ot2").onclick=()=>{others=others===live.s?"":live.s;liveKey="";paintLive()}}
-  // a track with no clean lap yet gets its map here; otherwise the big map below follows you
-  const m=liveNew&&liveG?shapeKey:"";if(m!==liveMap&&$("#lm")){const keep=mapSVG.P;liveMap=m;$("#lm").innerHTML=m?mapSVG(liveG,{c1:"var(--acc)"}).replace('id="dot"','id="ldot"').replace('id="dot2"',""):"";liveP=m?mapSVG.P:null;mapSVG.P=keep}
+  const E=$("#live"),show=liveShown();E.hidden=!show;document.body.classList.toggle("driving",show&&!!laps.length&&others!==live.s);if(!show){liveKey="";return}
+  const on=liveOn(),best=mineOn(live.game+"|"+live.track)?.lap_time,k=JSON.stringify([on,live.laps,live.lap,live.pit,live.bad,live.s,live.ref,best,others]);
+  if(k!==liveKey){liveKey=k;liveMap="";
+    const off=x=>{if(!x.ok)return"Doesn't count";if(!best)return"";const d=x.t-best;return d<-.0005?"New best":Math.abs(d)<.0005?"Your best":"+"+d.toFixed(2)+"s"};
+    E.innerHTML=`<div class="row"><h2>${esc(shortTrack(live.track||""))}</h2><span class="mu">${on?live.lap?`Lap ${+live.lap}`:"":"Run finished"}</span></div>
+    ${on?`<div class="lv"><b class="num" id="lt">0:00.0</b><span class="num" id="ld"></span></div><p class="mu sm">${live.pit?"In the pits":live.bad?"This lap won't count":live.ref?`Against ${fmt(live.ref)}${best&&Math.abs(live.ref-best)<.002?", your best":""}`:"First lap here"}</p>`:`<p class="mu sm">You get a corner breakdown here after 4 clean laps.</p>`}
+    <div id="lm"></div><div class="list" style="--w:58px">${live.laps.slice(0,4).map(x=>`<div class="ln${x.ok?"":" out"}"><span class="mu">Lap ${+x.no}</span><b class="num">${fmt(x.t)}</b><span class="num${off(x)==="New best"?" good":""}">${off(x)}</span></div>`).join("")}</div>
+    ${laps.length?`<button class="tx" id="ot2">${others===live.s?"Hide my stats":"Show my stats"}</button>`:""}`;
+    if($("#ot2"))$("#ot2").onclick=()=>{others=others===live.s?"":live.s;paintLive()}}
+  const m=liveG?live.track+(liveNew?shapeKey:""):"";if(m!==liveMap&&$("#lm")){const keep=mapSVG.P;liveMap=m;$("#lm").innerHTML=m?mapSVG(liveG,{c1:"var(--acc)"}).replace('id="dot"','id="ldot"').replace('id="dot2"',""):"";liveP=m?mapSVG.P:null;mapSVG.P=keep}
 }
 function tickLive(){
   if($("#live").hidden!==!liveShown())paintLive();
-  if(view!=="home")return;if(!liveOn()){for(const q of["#dot","#ldot"])$(q)?.setAttribute("visibility","hidden");return}
+  if(view!=="home")return;if(!liveOn()){$("#ldot")?.setAttribute("visibility","hidden");return}
   const ago=Math.min(6,(Date.now()-liveAt)/1000),t=(live.t||0)+ago,T=$("#lt"),D=$("#ld");if(!T)return paintLive();
   T.textContent=live.pit?"In pits":Math.floor(t/60)+":"+(t%60).toFixed(1).padStart(4,"0");
   const dl=live.delta;D.textContent=live.pit||dl==null?"":(dl>0?"+":dl<0?"-":"")+Math.abs(dl).toFixed(2);D.className="num "+(dl>0?"bad":dl<0?"good":"");
-  const own=liveNew&&liveP,dot=$(own?"#ldot":"#dot");if(!dot||!liveG||!own&&sel.track!==live.game+"|"+live.track||live.d==null)return;
-  const at=own||mapSVG.P;if(liveG.open){const p=at(N-1);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility","visible");return}
+  const dot=$("#ldot"),at=liveP;if(!dot||!liveG||!at||live.d==null)return;
+  if(liveG.open){const p=at(N-1);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility","visible");return}
   // between messages the dot keeps moving at the pace of your best lap
   let i=Math.min(N-1,Math.max(0,Math.round(live.d/liveG.L*N)));const to=liveG.t[i]+ago;while(i<N-1&&liveG.t[i]<to)i++;
   const p=at(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility",live.pit?"hidden":"visible")}
