@@ -149,7 +149,7 @@ function chart(title,series,h,unit){
 function scrub(say,on){stopRace();const r=$("#sc");if(!r)return;scrub.on=on;const go=()=>{const i=+r.value,p=mapSVG.P(i),d=$("#dot");d.setAttribute("transform",`translate(${p[0]} ${p[1]})`);d.setAttribute("visibility","visible");scrub.on?.(i);document.querySelectorAll(".cur").forEach(c=>{c.setAttribute("x1",i/N*600);c.setAttribute("x2",i/N*600)});$("#rd").textContent=say(i)};r.oninput=go;go();document.querySelectorAll("svg.ch").forEach(c=>{const mv=e=>{const b=c.getBoundingClientRect();r.value=Math.max(0,Math.min(N-1,Math.round((e.clientX-b.left)/b.width*N)));go()};c.onpointerdown=e=>{mv(e);c.onpointermove=mv};c.onpointerup=c.onpointercancel=()=>{c.onpointermove=null}})}
 
 async function draw(){
-  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="lap"?"cmp":view==="own"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="lap"?"cmp":view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(!code)return askCode();
   if(want)return askPin();
   if(!me&&as&&!synced){M.innerHTML=`<h2>Connecting</h2><div class="sk" style="height:120px"></div>`;return}
@@ -157,6 +157,7 @@ async function draw(){
   if(!me)return askWho();
   if(view==="me")return meView();
   if(view==="team")return team();
+  if(view==="radio")return radioView();
   if(!laps.length)return firstLap();
   if(view==="home")return home(id);
   try{await practice(sel.track||key(laps.filter(l=>l.driver===me).pop()||laps[0]))}catch(e){}if(id!==run)return;
@@ -289,9 +290,9 @@ const inviteBox=()=>`<h2>${friends().length?"Invite another friend":"Invite a fr
 function bindInvite(){const b=$("#inv");if(b)b.onclick=async()=>{const u=inviteURL();try{if(navigator.share){await navigator.share({title:"Fierro Vector",text:"Race me on Fierro Vector",url:u});return}}catch(e){if(e.name==="AbortError")return}try{await navigator.clipboard.writeText(u);toast("Invite link copied")}catch(e){const i=$("#invt");i.hidden=false;i.value=u;i.select()}}}
 function team(){
   const isNew=l=>seen&&!seen.includes(l.id+"|"+l.rev)&&l.driver!==me,id=run,fr=friends();
-  if(!fr.length||!laps.length){M.innerHTML=`<h2>${fr.length?"No laps yet":"Race your friends"}</h2><p class="mu">You don't need anyone else to use Fierro Vector. If you do race with friends, bring them in and:</p><ul class="how"><li>See who's fastest through each corner.</li><li>Race their best lap on the map.</li><li>Take corners off each other. The fastest driver's mark goes on it.</li></ul>${inviteBox()}`;return bindInvite()}
+  if(!fr.length||!laps.length){M.innerHTML=`<h2>${fr.length?"No laps yet":"Race your friends"}</h2><div id="ot"></div><p class="mu">You don't need anyone else to use Fierro Vector. If you do race with friends, bring them in and:</p><ul class="how"><li>See who's fastest through each corner.</li><li>Race their best lap on the map.</li><li>Take corners off each other. The fastest driver's mark goes on it.</li></ul>${inviteBox()}`;return bindInvite()}
   const list=best().reverse();
-  M.innerHTML=`<div class="field"><div id="nx1"><div class="sk" style="height:114px"></div></div></div><h2>Tracks</h2>`+list.map((T,n)=>{const g=mine().goals?.[T.game+"|"+T.track],my=T.d[me];
+  M.innerHTML=`<div id="ot"></div><div class="field"><div id="nx1"><div class="sk" style="height:114px"></div></div></div><h2>Tracks</h2>`+list.map((T,n)=>{const g=mine().goals?.[T.game+"|"+T.track],my=T.d[me];
     return`<button class="trk" data-t="${esc(T.game+"|"+T.track)}"><span class="shape" data-n="${n}"></span><span><span class="row"><h3>${esc(shortTrack(T.track))}</h3>${T.rows.some(isNew)?'<span class="new">New lap</span>':""}</span><span class="lb">${T.rows.map((l,i)=>`<span class="dn">${brandOf(l.driver,8)}<b>${esc(nm(l.driver))}</b></span><span class="num">${fmt(l.lap_time)}</span><span class="num mu">${i?"+"+(l.lap_time-T.rows[0].lap_time).toFixed(2):""}</span>`).join("")}</span>${my?g?`<p class="sm ${my.lap_time<=g?"good":"mu"}">${my.lap_time<=g?"Goal of "+fmt(g)+" beaten":(my.lap_time-g).toFixed(3)+"s to your goal of "+fmt(g)}</p>`:"":`<p class="sm mu">You haven't set a lap here yet</p>`}</span></button>`}).join("")+`<h2>Drivers</h2>${fr.map(d=>`<button class="who" data-d="${esc(d)}">${face(d,44)}<span><b>${esc(nm(d))}</b><br><span class="mu sm">${esc(people[d]?people[d].focus||people[d].car||"Signed in":"Hasn't signed in on a phone yet")}</span></span></button>`).join("")}${inviteBox()}`;bindInvite();
   document.querySelectorAll(".who").forEach(b=>b.onclick=()=>{prof=b.dataset.d;view="me";draw();scrollTo(0,0)});
   seen=laps.map(l=>l.id+"|"+l.rev);ls.set("seen",JSON.stringify(seen));
@@ -490,6 +491,60 @@ async function sync(first){
     else{$("#sync").textContent=navigator.onLine?"Unable to connect":"Offline, saved laps";if(first&&!ls.get("code")){code=null;draw.err="Unable to connect. Check your signal and try again.";draw()}}return false}
   finally{busy=false;if(!synced){synced=true;if(!me&&as&&code)draw()}}
 }
+// ---- Team radio: watch a teammate live and send short calls. Their engineer reads them out.
+let racing=[],rd=null;
+const CALLS=["Box this lap","Stay out","Push now","Save fuel","Save your tires","Faster car behind, let it by","Yellow flag ahead","Track is clear","Last lap","Nice lap"];
+function paintRacing(){const E=$("#ot");if(!E)return;const h=racing.map(x=>`<button class="who" data-r="${esc(x.driver)}">${face(x.driver,44)}<span><b>${esc(nm(x.driver))} is on track</b><br><span class="mu sm">${esc(shortTrack(x.track||""))}${x.lap?`, lap ${+x.lap}`:""}</span></span><span class="go">Get on the radio</span></button>`).join("");
+  if(E.dataset.h===h)return;E.dataset.h=h;E.innerHTML=h;E.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const x=racing.find(y=>y.driver===b.dataset.r);rd={who:b.dataset.r,k:x.game+"|"+x.track,q:[],last:0,d:null};view="radio";draw();scrollTo(0,0)})}
+function radioView(){
+  if(!rd){view="team";return draw()}const R=rd,n=esc(nm(R.who));
+  M.innerHTML=`<div class="field"><div class="row"><button id="rb">Leave radio</button><span class="mu" id="rw"></span></div><div class="row" style="margin-top:12px"><h2 style="margin:0">${n}</h2><span class="mu" id="rn"></span></div>
+  <div class="lv"><b class="num" id="rt">Connecting</b><span class="num" id="rg"></span></div><p class="mu sm" id="rs" role="status"></p><div id="rm"></div>
+  <div class="tel"><div><b class="num" id="rv">-</b><span>mph</span></div><div><b class="num" id="rr">-</b><span>gear</span></div><div class="bars" aria-label="Gas and brake"><span>Gas<i><i id="r1"></i></i></span><span>Brake<i><i id="r2"></i></i></span></div></div></div>
+  <h2>Send a call</h2><p class="mu sm" id="ri">${n} hears it about 3 seconds later, so don't use this for cars right alongside.</p><div class="calls">${CALLS.map(c=>`<button data-call="${c}">${c}</button>`).join("")}</div><div id="rtip"></div>
+  <form id="rq"><label for="rx">Say something else</label><div class="row"><input id="rx" maxlength="80" autocomplete="off" enterkeyhint="send" required placeholder="Gap behind is 4 seconds"><button class="p">Send</button></div></form><div id="rl" role="log" aria-label="Calls sent"></div><h2>Gas and brake</h2><canvas id="rc" height="70" role="img" aria-label="Gas and brake over the last 12 seconds"></canvas><div class="facts" id="rf"></div><div id="rh"></div>`;
+  $("#rb").onclick=()=>{rd=null;view="team";draw();scrollTo(0,0)};
+  M.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>say(b.dataset.call));$("#rq").onsubmit=e=>{e.preventDefault();const x=$("#rx"),v=x.value.trim();if(v)say(v).then(ok=>{if(ok)x.value=""})};
+  const T=best().find(t=>t.game+"|"+t.track===R.k),l=T?.d[R.who]||T?.rows[0];if(l)load(l).then(g=>{if(rd!==R||view!=="radio"||!$("#rm"))return;R.g=g;R.best=T.d[R.who]?.lap_time;$("#rm").innerHTML=mapSVG(g,{c1:"var(--acc)"})}).catch(()=>{});
+  clearTimeout(R.t);R.id=(R.id||0)+1;watch(R,R.id)}
+async function say(text){const R=rd;if(!R)return false;const now=Date.now();if(text===R.lastSay&&now-R.sentAt<1500)return false;R.sentAt=now;R.lastSay=text; // a double tap sends once
+
+  try{const r=await rpc("ps_call_send",{p_code:code,p_from:me,p_pin:pin,p_to:R.who,p_text:text});
+    const m={ok:"Sent","off track":`${nm(R.who)} isn't on track right now`,"slow down":"That's a lot at once. Give it a few seconds.",locked:"Too many wrong PINs. Wait 15 minutes."}[r?.status]||"Your PIN changed. Sign out in Me, then sign back in.";toast(m);return r?.status==="ok"}
+  catch(e){toast("That didn't send. Check your signal and try again.");return false}}
+async function watch(R,id){
+  if(rd!==R||R.id!==id||view!=="radio")return;
+  if(!document.hidden)try{const t0=Date.now(),r=await rpc("ps_live_watch",{p_code:code,p_driver:R.who,p_from:me});if(rd!==R||view!=="radio")return;
+    R.err=0;R.d=r?.data||null;if(R.d){const d=R.d;R.at=(t0+Date.now())/2-(+r.age||0)*1000;
+      if(Array.isArray(d.h)&&d.h.length&&R.batch!==d.lap+":"+d.h[d.h.length-1][0]){const e=d.h[d.h.length-1][0];R.batch=d.lap+":"+e;for(const p of d.h){const w=R.at-(e-p[0])*1000;if(w>R.last){R.q.push({w,t:p[0],d:p[1],v:p[2],g:p[5],th:p[3],br:p[4]});R.last=w}}R.q=R.q.filter(x=>x.w>Date.now()-20000)}
+      paintRadio(R,r.calls||[])}else paintRadio(R,[])}
+  catch(e){if((R.err=(R.err||0)+1)>2&&$("#rs"))$("#rs").textContent="Lost connection. Trying again."}
+  R.t=setTimeout(()=>watch(R,id),2000)}
+const radioOn=R=>R.d?.on&&Date.now()-R.at<45000;
+function paintRadio(R,calls){
+  const d=R.d,on=radioOn(R),put=(q,h)=>{const e=$(q);if(e&&e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}},ref=d?.ref;
+  put("#rn",d?esc(shortTrack(d.track||""))+(on&&d.lap?`, lap ${+d.lap}`:""):"");put("#rw",on&&d.place?`P${+d.place}`:"");
+  put("#rs",!d?`${esc(nm(R.who))} isn't sharing live right now.`:!on?"Stopped. Calls work again once they're driving.":d.pit?"In the pits":d.bad?"This lap won't count":ref?`Gap to ${R.best&&Math.abs(ref-R.best)<.002?"their best, "+fmt(ref):fmt(ref)}`:"");
+  put("#rf",on?[d.fuel!=null&&[(+d.fuel).toFixed(1),"laps of fuel left"],d.ve!=null&&[(+d.ve).toFixed(1),"laps of energy left"],d.tw!=null&&[Math.round(d.tw*100)+"%","left on the most worn tire"]].filter(Boolean).map(x=>`<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join(""):"");
+  const tip=on&&d.tip;put("#rtip",tip?`<div class="fix"><p>Last lap lost the most at <b>${esc(tip.n)}</b>, ${(+tip.lost).toFixed(2)}s.</p><button class="p wide" style="margin:10px 0 0">Tell them: ${esc(tip.n)}, ${esc(LOWER(tip.say))}</button></div>`:"");
+  const tb=$("#rtip button");if(tb)tb.onclick=()=>say(`${tip.n}, ${LOWER(tip.say)}`);
+  M.querySelectorAll("[data-call],#rq button,#rtip button").forEach(b=>b.disabled=!on);
+  put("#ri",on&&d.voice===false?`${esc(nm(R.who))}'s voice is off, so calls only show on their screen.`:`${esc(nm(R.who))} hears it about 3 seconds later, so don't use this for cars right alongside.`);
+  put("#rl",calls.map(c=>`<div class="lap"><span>${esc(c.text)}${c.from!==me?`<br><span class="mu sm">${esc(nm(c.from))}</span>`:""}</span><span class="mu sm">${{heard:"Delivered",sent:"Sending",missed:"Missed"}[c.state]||""}</span></div>`).join(""));
+  put("#rh",d?.laps?.length?`<h2>This run</h2>`+d.laps.slice(0,5).map(x=>`<div class="lap${x.ok?"":" out"}"><span><b class="num">${fmt(x.t)}</b><br><span class="mu sm">Lap ${+x.no}${x.ok?"":", invalid"}</span></span></div>`).join(""):"")}
+// Plays the pedals and speed back a few seconds late, so it moves smoothly instead of jumping every 2 seconds.
+function tickRadio(){
+  const R=rd,T=$("#rt");if(!R||view!=="radio"||!T)return;const on=radioOn(R),G=$("#rg"),dot=$("#dot");
+  if(!on){T.textContent=R.d?"Stopped":"No signal";G.textContent="";dot?.setAttribute("visibility","hidden");return}
+  const d=R.d,at=Date.now()-3400,j=R.q.findLastIndex(x=>x.w<=at),a=R.q[j],b=R.q[j+1];
+  if(d.pit){T.textContent="In pits";G.textContent=""}else{const dl=d.delta;G.textContent=dl==null?"":(dl>0?"+":dl<0?"-":"")+Math.abs(dl).toFixed(2);G.className="num "+(dl>0?"bad":dl<0?"good":"")}
+  if(!a){if(!d.pit)T.textContent=Math.floor((d.t||0)/60)+":"+((d.t||0)%60).toFixed(1).padStart(4,"0");return}
+  const f=b?Math.min(1,(at-a.w)/(b.w-a.w||1)):0,mix=k=>a[k]+((b?b[k]:a[k])-a[k])*f,wrap=b&&b.t<a.t,lt=wrap?a.t:mix("t");
+  if(!d.pit)T.textContent=Math.floor(lt/60)+":"+(lt%60).toFixed(1).padStart(4,"0");
+  $("#rv").textContent=mph(mix("v"));$("#rr").textContent=a.g>0?a.g:a.g<0?"R":"N";$("#r1").style.width=mix("th")*100+"%";$("#r2").style.width=mix("br")*100+"%";
+  if(dot&&R.g){const i=Math.min(N-1,Math.max(0,Math.round((wrap?a.d:mix("d"))/R.g.L*N))),p=mapSVG.P(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility","visible")}
+  const c=$("#rc"),z=devicePixelRatio||1,W=c.clientWidth,H=70;if(c.width!==Math.round(W*z)){c.width=Math.round(W*z);c.height=H*z}const x=c.getContext("2d"),css=getComputedStyle(document.documentElement);x.setTransform(z,0,0,z,0,0);x.clearRect(0,0,W,H);x.lineWidth=2;x.lineJoin="round";
+  for(const[k,v]of[["th","--gr"],["br","--rd"]]){x.strokeStyle=css.getPropertyValue(v);x.beginPath();let up=true;for(const p of R.q.slice(0,j+2)){if(p.w<at-12000)continue;const X=W-(at-p.w)/12000*W,Y=H-3-(H-6)*p[k];up?x.moveTo(X,Y):x.lineTo(X,Y);up=false}x.stroke()}}
 // ---- Live: while you drive, your PC sends where you are and each lap as you cross the line
 let live=null,liveAt=0,liveKey="",liveWas=false,liveTrack="",liveG=null,awake=null;
 const liveOn=()=>live?.on&&Date.now()-liveAt<45000;
@@ -498,6 +553,7 @@ function liveShown(){if(!live||!code||!me||want||view!=="home")return false;if(l
   const l=mineOn(live.game+"|"+live.track),x=l&&cache.get(l.id+"|"+l.rev)?.meta.practice?.session;return!(x&&x.at>=live.laps[0].at-2)}
 async function pollLive(){
   let next=12000;
+  if(!document.hidden&&code&&me&&!want&&view==="team"){try{const r=await rpc("ps_live_team",{p_code:code,p_driver:me});racing=Array.isArray(r)?r:[];paintRacing()}catch(e){}return setTimeout(pollLive,8000)}
   if(document.hidden||!code||!me||want||view!=="home")next=1500;
   else try{const t0=Date.now(),r=await rpc("ps_live_get",{p_code:code,p_driver:me}),d=r?.data;
     if(d&&Array.isArray(d.laps)){live={...d,laps:d.laps.filter(x=>Number.isFinite(x.t)&&Number.isFinite(x.at))};liveAt=(t0+Date.now())/2-(+r.age||0)*1000}else live=null;
@@ -530,6 +586,6 @@ function tickLive(){
   const p=mapSVG.P(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility",live.pit?"hidden":"visible")}
 $("#nav").onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(v){view=v;pickC=null;prof="";editing=false;draw();scrollTo(0,0)}};
 holdCode();draw();if(code)sync();
-if(!DEMO||DEMO.live){pollLive();setInterval(()=>{if(!document.hidden)tickLive()},200)}
+if(!DEMO||DEMO.live){pollLive();setInterval(()=>{if(!document.hidden){tickLive();tickRadio()}},100)}
 setInterval(()=>{if(!document.hidden)sync()},60000);addEventListener("online",()=>sync());document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
 if(!DEMO&&"serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
