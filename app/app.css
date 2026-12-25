@@ -94,3 +94,7 @@ button.tx{border:0;background:none;color:var(--acc);padding:8px 0}button.tx:hove
 .more{border-top:1px solid var(--rule);margin-top:20px}.sw1{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;vertical-align:-1px}
 #gc+.more{margin-top:8px}.calls{margin:16px 0 10px;gap:8px}.calls button{min-height:48px;padding:6px 12px;font-size:15px}#rl{margin-top:4px}#rl .lap{padding:8px 0}.tel{margin:0}.field:has(#rm){padding-bottom:16px}
 .field:has([data-mode]) .map svg{max-height:190px}
+/* accounts */
+.pw{position:relative;display:block}.pw input{padding-right:76px}.eye{position:absolute;right:1px;top:1px;min-height:44px;border:0;background:none;color:var(--acc);padding:0 14px;font-size:14px}.eye:hover{background:none;text-decoration:underline}.eye:active{transform:none}
+.rcode{font-size:clamp(17px,5.4vw,24px);text-align:center;letter-spacing:.02em;background:var(--steel);border-radius:8px;padding:22px 8px;margin:18px 0 4px;white-space:nowrap;-webkit-user-select:all;user-select:all}
+.ck{display:flex;align-items:center;gap:10px;min-height:46px;color:var(--ink);font-size:16px}.ck input{width:20px;min-height:20px;height:20px;accent-color:var(--btn)}button.bad{color:var(--rd)}button:disabled{opacity:.6;cursor:default}
