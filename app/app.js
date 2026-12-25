@@ -10,19 +10,19 @@ const str0=v=>typeof v==="string"?v.trim().slice(0,30):"";
 const J=(s,d)=>{try{return JSON.parse(s)??d}catch(e){return d}};
 let code=ls.get("code"),laps=J(ls.get("laps"),[]),people=J(ls.get("people"),{}),me=ls.get("me")||"",pin=ls.get("pin")||"",prof="",editing=false,want="",view="home",sel={track:"",a:"",b:"",s:""},pickC=null,zi=0,q=null,round=null,run=0,typed="";
 let seen=J(ls.get("seen"),null);
-// With an account, this phone's sign-in token stands in for both the team code and the PIN. An invite (fvi_) can only sign up.
-let acct=ls.get("acct")||"",accts=J(ls.get("accts"),[]),screen="",making=false,recov="",note="",late="";
-const signed=()=>pin.startsWith("fvs_"),invited=()=>!!code&&code.startsWith("fvi_");
+// With an account, this phone's sign-in token stands in for both the team code and the PIN. Until the owner lets you in, the token opens nothing.
+let acct=ls.get("acct")||"",accts=J(ls.get("accts"),[]),waiting=ls.get("wait")||"",info=null,screen="",making=false,recov="",note="",late="";
+const signed=()=>pin.startsWith("fvs_");
 const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,iOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
 const readHash=()=>{if(DEMO||!location.hash.startsWith("#code="))return{};const o={};for(const p of location.hash.slice(1).split("&")){const i=p.indexOf("=");try{o[p.slice(0,i)]=decodeURIComponent(p.slice(i+1)).trim()}catch(e){}}return o};
 const linkOf=(c,d)=>"#code="+encodeURIComponent(c)+(d?"&me="+encodeURIComponent(d):"");
-const inviteURL=()=>DEMO?location.origin+location.pathname:location.origin+location.pathname+"#code="+encodeURIComponent(code);
+const inviteURL=()=>location.origin+location.pathname;
 // An iPhone gives a Home Screen app its own empty storage. Leaving the code in the address (and dropping the
 // manifest, whose start page would replace it) lets the Home Screen copy open already connected.
-function holdCode(){if(DEMO)return;if(iOS&&!standalone&&!signed()&&!invited()){document.querySelector("link[rel=manifest]")?.remove();if(code)history.replaceState(null,"",linkOf(code,me||as))}else if(location.hash&&location.hash.startsWith("#code="))history.replaceState(null,"",location.pathname)}
+function holdCode(){if(DEMO)return;if(iOS&&!standalone&&!signed()){document.querySelector("link[rel=manifest]")?.remove();if(code)history.replaceState(null,"",linkOf(code,me||as))}else if(location.hash&&location.hash.startsWith("#code="))history.replaceState(null,"",location.pathname)}
 // Your PC's code carries your driver name, so a phone that scans it only has to choose a PIN.
 let as=str0(ls.get("as")),synced=false;
-{const h=readHash(),c=h.code;if(c&&signed()){if(c.startsWith("fvi_"))late="You're already signed in"}else{if(c&&h.me){as=str0(h.me);ls.set("as",as)}if(c&&c!==code){if(code){laps=[];people={};me="";for(const k of["laps","people","me","seen","dirty","pin"])ls.del(k);pin="";seen=null}code=c;ls.set("code",c)}}}
+{const h=readHash(),c=h.code;if(c&&signed())late="You're already signed in";else{if(c&&h.me){as=str0(h.me);ls.set("as",as)}if(c&&c!==code){if(code){laps=[];people={};me="";for(const k of["laps","people","me","seen","dirty","pin"])ls.del(k);pin="";seen=null}code=c;ls.set("code",c)}}}
 let installEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(view==="me"&&code&&me)draw()});
 const COLORS=["#b98aff","#62b0ff","#ff7a70","#4fd18b","#f3c94f","#ff9ad5","#5fd9d4","#ff9f55"];
 const inkOf=c=>`var(--p${Math.max(0,COLORS.indexOf(c))})`;
@@ -152,10 +152,10 @@ function chart(title,series,h,unit){
 function scrub(say,on){stopRace();const r=$("#sc");if(!r)return;scrub.on=on;const go=()=>{const i=+r.value,p=mapSVG.P(i),d=$("#dot");d.setAttribute("transform",`translate(${p[0]} ${p[1]})`);d.setAttribute("visibility","visible");scrub.on?.(i);document.querySelectorAll(".cur").forEach(c=>{c.setAttribute("x1",i/N*600);c.setAttribute("x2",i/N*600)});$("#rd").textContent=say(i)};r.oninput=go;go();document.querySelectorAll("svg.ch").forEach(c=>{const mv=e=>{const b=c.getBoundingClientRect();r.value=Math.max(0,Math.min(N-1,Math.round((e.clientX-b.left)/b.width*N)));go()};c.onpointerdown=e=>{mv(e);c.onpointermove=mv};c.onpointerup=c.onpointercancel=()=>{c.onpointermove=null}})}
 
 async function draw(){
-  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want||!!recov||making;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="lap"?"cmp":view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want||!!recov||making||!!waiting;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="lap"?"cmp":view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(recov)return showRecovery();
-  if(!code)return screen==="forgot"?askForgot():askCode();
-  if(invited())return askInvite(id);
+  if(!code)return screen==="forgot"?askForgot():screen==="new"?askNew(""):askCode();
+  if(waiting)return waitView();
   if(want)return accts.includes(want)?screen==="forgot"?askForgot():askCode():askPin();
   if(making&&me)return askNew(me,true);
   if(!me&&as&&!synced){M.innerHTML=`<h2>Connecting</h2><div class="sk" style="height:120px"></div>`;return}
@@ -176,54 +176,52 @@ async function draw(){
 }
 function noLoad(){M.innerHTML=`<div class="field">${pickTrack()}</div><h2>This lap didn't load</h2><p class="mu">${navigator.onLine?"Try again in a moment.":"You're offline and this lap isn't saved on your phone yet."}</p><button id="again">Try again</button>`;bind();$("#again").onclick=draw}
 const pwBox=(id,lab,ac,min)=>`<label for="${id}">${lab}</label><span class="pw"><input id="${id}" type="password" required maxlength="72"${min?` minlength="${min}"`:""} autocomplete="${ac}" autocapitalize="off" spellcheck="false"><button type="button" class="eye" data-eye="${id}" aria-pressed="false" aria-label="Show password">Show</button></span>`;
-const userBox=(id,v="")=>`<label for="${id}">Username</label><input id="${id}" name="username" required maxlength="20" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(v)}">`;
+const mailBox=(id,v="")=>`<label for="${id}">Email</label><input id="${id}" name="email" type="email" inputmode="email" required maxlength="254" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(v)}">`;
 function bindEyes(){document.querySelectorAll("[data-eye]").forEach(b=>b.onclick=()=>{const i=$("#"+b.dataset.eye),on=i.type==="password";i.type=on?"text":"password";b.textContent=on?"Hide":"Show";b.setAttribute("aria-pressed",on);b.setAttribute("aria-label",on?"Hide password":"Show password")})}
 const NONET="Unable to connect. Check your signal and try again.";
-const SAY={wrong:"That username and password don't match. Try again.",locked:"Too many tries. Wait 15 minutes, then try again.",taken:"That username is taken. Try another one.",short:"Use at least 8 characters.",long:"Use 72 characters or fewer.",easy:"That password is too easy to guess. Try another one.","bad name":"Use 3 to 20 letters, numbers or underscores.",account:"This driver already has an account. Sign in with it instead."};
+const SAY={wrong:"That email and password don't match. Try again.",locked:"Too many tries. Wait 15 minutes, then try again.",taken:"That email already has an account. Sign in with it instead.",short:"Use at least 8 characters.",long:"Use 72 characters or fewer.",easy:"That password is too easy to guess. Try another one.","bad name":"Enter the name you use on your PC, up to 30 characters.","bad email":"Check your email address and try again.","not open":"Sign-ups open once Phoenix sets up his own account. If that's you, open fierrovector.com/app in Safari, where you're already signed in.",full:"Too many people are waiting right now. Try again later.",owner:"You let people in, so your account can't be deleted from here.",account:"This driver already has an account. Sign in with it instead."};
 const device=()=>(/iPhone/.test(navigator.userAgent)?"iPhone":/iPad/.test(navigator.userAgent)||iOS?"iPad":/Android/.test(navigator.userAgent)?"Android":/Windows/.test(navigator.userAgent)?"Windows PC":/Mac/.test(navigator.userAgent)?"Mac":"Browser")+(standalone?", Home Screen":"");
 // One button, one request at a time. The message shows under the form.
 function onForm(id,err,fn){$(id).onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button.p,button.go2"),t=b.textContent,E=$(err);if(b.disabled)return;b.disabled=true;b.textContent="One moment";E.textContent="";let m;try{m=await fn()}catch(x){m=x.bad?"That link stopped working. Get a new one and try again.":x.gone?"You were signed out. Sign in again.":NONET}if(b.isConnected){b.disabled=false;b.textContent=t}if(m&&E.isConnected)E.textContent=m}}
-const KEYS=["code","laps","me","people","seen","dirty","pin","as","acct","accts"];
-async function forget(){for(const k of KEYS)ls.del(k);code=null;me=pin=as=want=acct=recov=screen=note="";making=false;laps=[];people={};accts=[];seen=null;live=null;inv="";lasts0();cache.clear();view="home";$("#sync").textContent="";history.replaceState(null,"",location.pathname);await store("clear")}
+const KEYS=["code","laps","me","people","seen","dirty","pin","as","acct","accts","wait"];
+async function forget(){for(const k of KEYS)ls.del(k);code=null;me=pin=as=want=acct=recov=screen=note=waiting="";info=null;dot();making=false;laps=[];people={};accts=[];seen=null;live=null;lasts0();cache.clear();view="home";$("#sync").textContent="";history.replaceState(null,"",location.pathname);await store("clear")}
 const lasts0=()=>{for(const k in lasts)delete lasts[k]};
 async function adopt(r){ // this phone is now signed in to an account
   if(me!==r.driver&&(me||code)){laps=[];people={};seen=null;for(const k of["laps","people","seen","dirty"])ls.del(k)}
-  code=pin=r.token;acct=r.username;recov=r.recovery||"";screen=note="";making=false;ls.set("code",code);ls.set("pin",pin);ls.set("acct",acct);
+  code=pin=r.token;acct=r.email;recov=r.recovery||"";screen=note="";making=false;ls.set("code",code);ls.set("pin",pin);ls.set("acct",acct);as="";ls.del("as");
+  waiting=r.driver?"":r.name;if(waiting){ls.set("wait",waiting);me="";ls.del("me");history.replaceState(null,"",location.pathname);draw();scrollTo(0,0);return}ls.del("wait");
   for(let n=0;busy&&n<50;n++)await new Promise(z=>setTimeout(z,100));await sync(true);enter(r.driver)}
 function askCode(){
   const d=want;
   M.innerHTML=`<div class="field hi">${LOGO}<h2>${d?`Welcome back, ${esc(nm(d))}`:"Sign in"}</h2>${d?`<p>You have an account now. Sign in with it.</p>`:ls.get("tester")?`<p>See which corners cost you the most, learn how to fix them, and check that you're getting faster.</p>`:`<p>Fierro Vector is in private testing.</p>`}</div>
   ${note||draw.err?`<p class="bad" role="alert">${esc(note||draw.err)}</p>`:""}
-  <form id="sf">${userBox("su",acct)}${pwBox("sp","Password","current-password")}<p id="se" class="sm bad" role="alert"></p><button class="p wide">Sign in</button></form><button class="tx" id="fg">Forgot your password?</button>
-  ${d?`<button class="wide" id="nb">I'm not ${esc(nm(d))}</button>`:`<div class="sect"><h3>New here?</h3><p class="mu">Your laps come from Fierro Vector on your PC, so your account starts there.</p><ol class="how"><li>On your PC, open Fierro Vector and select <b>Connect your phone</b>.</li><li>Scan the code with this phone's camera.</li><li>Choose a username and password.</li></ol><p class="mu">Joining a friend? Open the invite link they sent you.</p>
-  <details${typed?" open":""}><summary>I have a link instead</summary><form id="cf"><label for="ci">Your link</label><input id="ci" autocomplete="off" autocapitalize="off" spellcheck="false" required value="${esc(typed)}"><p id="ce" class="sm bad" role="alert"></p><button class="wide">Connect</button></form></details></div>
+  <form id="sf">${mailBox("su",acct)}${pwBox("sp","Password","current-password")}<p id="se" class="sm bad" role="alert"></p><button class="p wide">Sign in</button></form><button class="tx" id="fg">Forgot your password?</button>
+  ${d?`<button class="wide" id="nb">I'm not ${esc(nm(d))}</button>`:`<div class="sect"><h3>New here?</h3><p class="mu">Make an account with your email. Phoenix lets you in while we're testing.</p><button class="wide" id="nn">Create account</button></div>
   ${ls.get("tester")?`<p class="or">Just looking?</p><a class="btn wide mid" href="demo/">Try the demo</a>`:""}`}`;
-  bindEyes();$("#fg").onclick=()=>{typedUser=$("#su").value.trim();screen="forgot";draw();scrollTo(0,0)};if($("#nb"))$("#nb").onclick=async()=>{await forget();draw()};
-  onForm("#sf","#se",async()=>{const r=await rpc("ps_account_login",{p_username:$("#su").value,p_password:$("#sp").value,p_device:device()});if(r.status!=="ok"){$("#sp").select();return SAY[r.status]}draw.err="";await adopt(r)});
-  if($("#cf"))$("#cf").onsubmit=async e=>{e.preventDefault();typed=$("#ci").value.trim();let v=typed;const m=v.match(/#code=([^\s&]+)(?:&me=([^\s&]+))?/);if(m)try{v=decodeURIComponent(m[1]);if(m[2]){as=str0(decodeURIComponent(m[2]));ls.set("as",as)}}catch(x){}v=v.replace(/^"|"$/g,"");$("#ce").textContent="Checking…";draw.err=note="";code=v;if(invited()){ls.set("code",v);typed="";return draw()}if(await sync(true)){ls.set("code",v);typed="";holdCode();draw()}};
+  bindEyes();$("#fg").onclick=()=>{typedUser=$("#su").value.trim();screen="forgot";draw();scrollTo(0,0)};if($("#nn"))$("#nn").onclick=()=>{typedUser=$("#su").value.trim();note=draw.err="";screen="new";draw();scrollTo(0,0)};if($("#nb"))$("#nb").onclick=async()=>{await forget();draw()};
+  onForm("#sf","#se",async()=>{const r=await rpc("ps_account_login",{p_email:$("#su").value,p_password:$("#sp").value,p_device:device()});if(r.status!=="ok"){$("#sp").select();return SAY[r.status]}draw.err="";await adopt(r)});
 }
 let typedUser="";
 function askForgot(){
-  M.innerHTML=`<h2>Reset your password</h2><p class="mu">Use the recovery code you saved when you made your account. This signs you out on your other phones.</p><form id="ff">${userBox("fu",typedUser||acct)}<label for="fr">Recovery code</label><input id="fr" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">${pwBox("fp","New password, 8 characters or more","new-password",8)}<p id="fe" class="sm bad" role="alert"></p><button class="p wide">Reset password</button></form><button class="wide" id="fb">Back</button>
+  M.innerHTML=`<h2>Reset your password</h2><p class="mu">Use the recovery code you saved when you made your account. This signs you out on your other phones.</p><form id="ff">${mailBox("fu",typedUser||acct)}<label for="fr">Recovery code</label><input id="fr" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">${pwBox("fp","New password, 8 characters or more","new-password",8)}<p id="fe" class="sm bad" role="alert"></p><button class="p wide">Reset password</button></form><button class="wide" id="fb">Back</button>
   <details><summary>I lost my recovery code</summary><p class="mu">If another phone is still signed in, open <b>Me</b> there. You can make a new code with your password. Otherwise, ask whoever gave you Fierro Vector for help. Your laps are safe on your PC.</p></details>`;
   bindEyes();$("#fb").onclick=()=>{screen="";draw()};
-  onForm("#ff","#fe",async()=>{const r=await rpc("ps_account_reset",{p_username:$("#fu").value,p_recovery:$("#fr").value,p_new:$("#fp").value,p_device:device()});if(r.status!=="ok")return r.status==="wrong"?"That username and recovery code don't match. Check both and try again.":SAY[r.status];await adopt(r)});
+  onForm("#ff","#fe",async()=>{const r=await rpc("ps_account_reset",{p_email:$("#fu").value,p_recovery:$("#fr").value,p_new:$("#fp").value,p_device:device()});if(r.status!=="ok")return r.status==="wrong"?"That email and recovery code don't match. Check both and try again.":SAY[r.status];await adopt(r)});
 }
 function showRecovery(){
-  M.innerHTML=`<h2>Save your recovery code</h2><p class="mu">It's the only way back in if you forget your password, because we don't have your email. Keep it in your notes or password manager.</p><p class="rcode num">${esc(recov)}</p><button class="wide" id="rcp">Copy code</button><button class="p wide" id="rok">I saved it</button><p class="mu sm">You can make a new one any time in Me.</p>`;
+  M.innerHTML=`<h2>Save your recovery code</h2><p class="mu">It's the only way back in if you forget your password, because we can't email you a reset yet. Keep it in your notes or password manager.</p><p class="rcode num">${esc(recov)}</p><button class="wide" id="rcp">Copy code</button><button class="p wide" id="rok">I saved it</button><p class="mu sm">You can make a new one any time in Me.</p>`;
   $("#rcp").onclick=async()=>{try{await navigator.clipboard.writeText(recov);toast("Recovery code copied")}catch(e){toast("Couldn't copy it. Press and hold the code instead.")}};
   $("#rok").onclick=()=>{recov="";draw();scrollTo(0,0)};
 }
-let invFrom=null;
-async function askInvite(id){
-  if(as)return askNew(as);
-  M.innerHTML=`<h2>Opening your invite</h2><div class="sk" style="height:120px"></div>`;
-  try{invFrom=await rpc("ps_invite_open",{p_code:code})}catch(e){if(id!==run)return;if(e.bad){await forget();note="That invite has run out. Ask your friend for a new one.";return draw()}
-    M.innerHTML=`<h2>Your invite didn't load</h2><p class="mu">${NONET}</p><button id="again">Try again</button>`;$("#again").onclick=draw;return}
-  if(id!==run)return;const ds=invFrom.drivers;
-  M.innerHTML=`<h2>${esc(invFrom.from)} invited you</h2><p class="mu">Make an account to compare laps and race each other's best.</p><h2>Which driver are you?</h2>${ds.map(d=>`<button class="who" data-d="${esc(d)}">${face(d,44)}<b>${esc(d)}</b></button>`).join("")}${nameForm(!ds.length)}<button class="tx" id="ha">I already have an account</button>`;
-  const go=d=>{as=d;draw();scrollTo(0,0)};document.querySelectorAll(".who").forEach(b=>b.onclick=()=>go(b.dataset.d));$("#wf").onsubmit=e=>{e.preventDefault();const v=$("#wn").value.trim();if(v)go(v)};$("#ha").onclick=async()=>{await forget();draw()};
+// Signed up, not in yet. Checks on its own, so the app opens by itself once they're let in.
+function waitView(){
+  M.innerHTML=`<div class="field hi">${LOGO}<h2>You're almost in, ${esc(waiting)}</h2><p>${esc(info?.by||"Phoenix")} has to let you in. This opens by itself once that happens.</p></div><p class="mu" style="margin-top:18px">Signed up as <b>${esc(acct)}</b>. You can close the app and come back later.</p><button class="wide" id="wc">Check now</button><button class="wide" id="wo">Sign out</button>`;
+  $("#wc").onclick=async()=>{await checkIn();if(waiting)toast("Not yet")};$("#wo").onclick=async()=>{const t=pin;await forget();draw();rpc("ps_account_out",{p_token:t}).catch(()=>{})};
 }
+function dot(){const b=document.querySelector("nav [data-v=me]"),n=(info?.people||[]).filter(p=>!p.driver).length;if(!b)return;b.classList.toggle("dot",n>0);n?b.setAttribute("aria-label",`Me, ${n} waiting`):b.removeAttribute("aria-label")}
+async function checkIn(){if(!signed()||DEMO)return;const t=pin;try{const r=await rpc("ps_account_me",{p_token:t});if(t!==pin)return;info=r;dot();
+    if(waiting&&r.driver){waiting="";ls.del("wait");await sync(true);if(recov){me=r.driver;ls.set("me",me);draw()}else enter(r.driver);toast("You're in")}}
+  catch(e){if(e.gone&&t===pin){const w=waiting;await forget();note=w?"Your request was turned down or ran out. Ask Phoenix.":"You were signed out. Sign in again.";draw()}}}
 const nameForm=open=>`<details${open?" open":""}><summary>I'm not on the list</summary><form id="wf" style="margin-top:8px"><label for="wn">Your name in Fierro Vector</label><input id="wn" maxlength="30" required autocomplete="off"><p class="mu sm">Type it exactly as it is on your PC, capitals too. Your laps link up once you drive.</p><button class="wide">Use this name</button></form></details>`;
 function askWho(){
   const ds=[...new Set(laps.map(l=>l.driver).concat(Object.keys(people)))].sort();
@@ -255,15 +253,15 @@ function bindPhoto(){ // shrink to a small square so it loads fast and drops the
   $("#phx").onclick=()=>{shot="";show()};
   $("#ph").onchange=e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{const z=Math.min(i.naturalWidth,i.naturalHeight),c=document.createElement("canvas");c.width=c.height=200;c.getContext("2d").drawImage(i,(i.naturalWidth-z)/2,(i.naturalHeight-z)/2,z,z,0,0,200,200);shot=c.toDataURL("image/jpeg",.78);if(shot.length>39000)shot=c.toDataURL("image/jpeg",.5);URL.revokeObjectURL(u);show()};i.onerror=()=>{URL.revokeObjectURL(u);toast("That photo didn't open. Try another one.")};i.src=u};
 }
-// Making an account: for a new driver, or for someone who signed up with a PIN (up=true)
+// Making an account: someone new (d empty), a driver whose PC code is on this phone, or someone moving on from a PIN (up=true)
 function askNew(d,up){
-  M.innerHTML=`<h2>${up?"Make your account":`Hi, ${esc(d)}`}</h2><p class="mu">${up?"Sign in on any phone with a username and password, even with your PC off. This replaces your PIN. Your laps, goals and notes stay put.":"Make an account and you're in. It works on any phone, even with your PC off."}</p><form id="pf1">${userBox("nu",acct||(/^\w{3,20}$/.test(d)?d:""))}<p class="mu sm">Letters, numbers and underscores.</p>${pwBox("np","Password, 8 characters or more","new-password",8)}<p class="mu sm">Don't reuse one from your email or bank.</p><p class="sm bad" id="pe" role="alert"></p><button class="p wide">Create account</button></form><button class="wide" id="nw">${up?"Not now":`I'm not ${esc(d)}`}</button>`;
-  bindEyes();$("#nw").onclick=()=>{making=false;as="";ls.del("as");draw()};
-  onForm("#pf1","#pe",async()=>{const u=$("#nu").value.trim();if(!/^\w{3,20}$/.test(u))return SAY["bad name"];
-    if(up)await pushMe();const r=await rpc("ps_account_new",{p_code:code,p_driver:d,p_pin:up?pin:"",p_username:u,p_password:$("#np").value,p_device:device(),p_data:clean({name:d,color:tone(d),iron:irony(d)})});
+  M.innerHTML=`<h2>${up?"Set up your account":d?`Hi, ${esc(d)}`:"Create account"}</h2><p class="mu">${up?"Sign in on any phone with your email, even with your PC off. This replaces your PIN. Your laps, goals and notes stay put.":d?"Make an account and you're in. It works on any phone, even with your PC off.":"It works on any phone, even with your PC off."}</p><form id="pf1">${mailBox("nu",acct||typedUser)}${pwBox("np","Password, 8 characters or more","new-password",8)}<p class="mu sm">Don't reuse one from your email or bank.</p>${d?"":`<label for="nd">Your driver name</label><input id="nd" required maxlength="30" autocomplete="off"><p class="mu sm">Use the name you have in Fierro Vector on your PC.</p>`}<p class="sm bad" id="pe" role="alert"></p><button class="p wide">Create account</button></form><button class="wide" id="nw">${up?"Not now":d?`I'm not ${esc(d)}`:"Back"}</button>`;
+  bindEyes();$("#nw").onclick=()=>{making=false;screen=as="";ls.del("as");draw()};
+  onForm("#pf1","#pe",async()=>{const n=d||$("#nd").value.trim();if(up)await pushMe();
+    const r=await rpc("ps_account_new",{p_email:$("#nu").value,p_password:$("#np").value,p_name:n,p_device:device(),...(d?{p_code:code,p_pin:up?pin:"",p_data:clean({name:d,color:tone(d),iron:irony(d)})}:{})});
     if(r.status==="ok"){await adopt(r);return}
-    if(r.status==="account"){accts.push(d);if(invited()){await forget();note=SAY.account}else want=d;draw();return}
-    if(r.status==="bad pin"&&!up){if(invited())return"Someone already signed up as "+d+". Ask them, or pick another name.";await pullPeople();want=d;draw();return}
+    if(r.status==="account"){accts.push(d);want=d;draw();return}
+    if(r.status==="bad pin"&&!up){await pullPeople();want=d;draw();return}
     return r.status==="bad pin"?"Your PIN changed. Sign out, sign back in with the new one, then try again.":SAY[r.status]||NONET});
 }
 // ---- Home: one driver, one track, what to work on
@@ -339,9 +337,8 @@ const gapS=v=>v<.0095?v.toFixed(3):v.toFixed(2);
 function nextUp(o){ // the corner you're closest to taking
   return o.C.filter(c=>c.d!==me&&c.r.some(x=>x.d===me)).map(c=>{const m=c.r.find(x=>x.d===me);return{c,m,gap:m.t-c.r[0].t}}).sort((a,b)=>a.gap-b.gap)[0];
 }
-let inv="";
-const inviteBox=()=>`<h2>${friends().length?"Invite another friend":"Invite a friend"}</h2><p class="mu">${signed()?"This link lets up to 5 friends make an account on your team. It stops working after 7 days.":"This link signs their phone in here with you."} They can see your best laps and what you're working on, so only send it to people you race with.</p><button class="p wide" id="inv">Share invite link</button><input id="invt" readonly hidden aria-label="Invite link" style="margin-top:10px">`;
-function bindInvite(){const b=$("#inv");if(b)b.onclick=async()=>{let u=inviteURL();if(signed()){if(!inv)try{inv=await rpc("ps_invite_new",{p_token:pin})}catch(e){toast("Unable to connect, so there's no link yet. Try again.");return}u=location.origin+location.pathname+"#code="+inv}try{if(navigator.share){await navigator.share({title:"Fierro Vector",text:"Race me on Fierro Vector",url:u});return}}catch(e){if(e.name==="AbortError")return}try{await navigator.clipboard.writeText(u);toast("Invite link copied")}catch(e){const i=$("#invt");i.hidden=false;i.value=u;i.select()}}}
+const inviteBox=()=>`<h2>${friends().length?"Add another friend":"Add a friend"}</h2><p class="mu">Send them the app. They make an account with their email, then Phoenix lets them in. You'll see each other's best laps.</p><button class="p wide" id="inv">Share Fierro Vector</button><input id="invt" readonly hidden aria-label="App link" style="margin-top:10px">`;
+function bindInvite(){const b=$("#inv");if(b)b.onclick=async()=>{const u=inviteURL();try{if(navigator.share){await navigator.share({title:"Fierro Vector",text:"Race me on Fierro Vector",url:u});return}}catch(e){if(e.name==="AbortError")return}try{await navigator.clipboard.writeText(u);toast("Link copied")}catch(e){const i=$("#invt");i.hidden=false;i.value=u;i.select()}}}
 function team(){
   const isNew=l=>seen&&!seen.includes(l.id+"|"+l.rev)&&l.driver!==me,id=run,fr=friends();
   if(!fr.length||!laps.length){M.innerHTML=`<h2>${fr.length?"No laps yet":"Race your friends"}</h2><div id="ot"></div><p class="mu">You don't need anyone else to use Fierro Vector. If you do race with friends, bring them in and:</p><ul class="how"><li>See who's fastest through each corner.</li><li>Race their best lap on the map.</li><li>Take corners off each other. The fastest driver's mark goes on it.</li></ul>${inviteBox()}`;return bindInvite()}
@@ -414,7 +411,7 @@ function meView(){
   M.innerHTML=profile(me)+`<button class="wide" id="ed" style="margin-top:0">Edit profile</button>
   <h2>Look</h2><div class="seg" role="group" aria-label="Look">${["Auto","Light","Dark"].map(x=>`<button data-look="${x.toLowerCase()}" aria-pressed="${x.toLowerCase()===look.now()}">${x}</button>`).join("")}</div><p class="mu sm">Auto follows your phone.</p>
   <h2>Help</h2><details style="margin:0"><summary>How to use Fierro Vector</summary>${HOW}</details>${standalone?"":`<details style="margin:0"><summary>Put it on your Home Screen</summary><p class="mu">${iOS?"In Safari, tap Share, then Add to Home Screen.":"In your browser menu, tap Add to Home screen."}</p>${installEvt?`<button class="p" id="ins">Install</button>`:""}</details>`}
-  <h2>Account</h2>${signed()?acctBox(n):`${DEMO?"":`<div class="fix"><h3>Make an account</h3><p>Sign in on any phone with a username and password. No code from your PC, and no more PIN.</p><button class="p" id="mk" style="margin-top:8px">Create account</button></div>`}<div><p><b>${n?"Connected to your PC":"Waiting for your first lap"}</b><br><span class="mu sm">Signed in as ${esc(me)}, the name on your PC</span></p>
+  <h2>Account</h2>${signed()?acctBox(n):`${DEMO?"":`<div class="fix"><h3>Set up your account</h3><p>Sign in on any phone with your email. No code from your PC, and no more PIN.</p><button class="p" id="mk" style="margin-top:8px">Set up</button></div>`}<div><p><b>${n?"Connected to your PC":"Waiting for your first lap"}</b><br><span class="mu sm">Signed in as ${esc(me)}, the name on your PC</span></p>
   <details style="margin:0"><summary>Change PIN</summary><form id="cp"><label for="c0">Current PIN</label><input id="c0" ${PIN}><label for="c1">New PIN, 4 to 8 numbers</label><input id="c1" ${PIN}><p class="sm bad" id="cpe" role="alert"></p><button class="wide">Change PIN</button></form></details>
   <button id="sw" class="wide">Sign out</button><button id="out" class="wide">Disconnect this phone</button><p class="mu sm">Neither one deletes your account or laps.</p></div>`}`;
   bindProfile();document.querySelectorAll("[data-look]").forEach(b=>b.onclick=()=>{look.set(b.dataset.look);document.querySelectorAll("[data-look]").forEach(x=>x.setAttribute("aria-pressed",x===b))});$("#ed").onclick=()=>{editing=true;draw();scrollTo(0,0)};
@@ -425,24 +422,33 @@ function meView(){
   $("#cp").onsubmit=async e=>{e.preventDefault();const a=$("#c0").value,b=$("#c1").value;try{const r=await rpc("ps_member_pin",{p_code:code,p_driver:me,p_pin:a,p_new:b});if(r.status==="ok"){pin=b;ls.set("pin",b);pushMe();draw();toast("PIN changed")}else $("#cpe").textContent=r.status==="none"?"Your sign-in hasn't synced yet. Try again when you have signal.":pinErr(r.status)}catch(x){$("#cpe").textContent="Unable to connect, so your PIN didn't change. Check your signal and try again."}};
   let armed=false;$("#out").onclick=async e=>{if(await unsent(e.target))return;if(!armed&&!e.target.dataset.sure){armed=true;$("#out").textContent="Tap again to disconnect";return}await forget();draw()};
 }
-const acctBox=n=>`<p><b>${esc(acct)}</b><br><span class="mu sm">${n?"Connected to your PC":"Waiting for your first lap"} as ${esc(me)}</span></p>
+const acctBox=n=>`<p><b>${esc(acct)}</b><br><span class="mu sm">${n?"Connected to your PC":"Waiting for your first lap"} as ${esc(me)}</span></p><div id="pp"></div>
   <h3 style="margin-top:18px">Where you're signed in</h3><div id="dv"><p class="mu sm">Checking</p></div>
-  <details><summary>Change password</summary><form id="af1"><input type="text" name="username" autocomplete="username" value="${esc(acct)}" hidden>${pwBox("a0","Current password","current-password")}${pwBox("a1","New password, 8 characters or more","new-password",8)}<p class="mu sm">This signs you out everywhere except here.</p><p class="sm bad" id="ae1" role="alert"></p><button class="wide go2">Change password</button></form></details>
+  <details><summary>Change email</summary><form id="af0">${mailBox("a5")}${pwBox("a6","Password","current-password")}<p class="sm bad" id="ae0" role="alert"></p><button class="wide go2">Change email</button></form></details>
+  <details style="margin:0"><summary>Change password</summary><form id="af1"><input type="text" name="email" autocomplete="username" value="${esc(acct)}" hidden>${pwBox("a0","Current password","current-password")}${pwBox("a1","New password, 8 characters or more","new-password",8)}<p class="mu sm">This signs you out everywhere except here.</p><p class="sm bad" id="ae1" role="alert"></p><button class="wide go2">Change password</button></form></details>
   <details style="margin:0"><summary>Get a new recovery code</summary><form id="af2"><p class="mu sm">Your old code stops working.</p>${pwBox("a2","Password","current-password")}<p class="sm bad" id="ae2" role="alert"></p><button class="wide go2">Get a new code</button></form></details>
-  <details style="margin:0"><summary>Delete account</summary><form id="af3"><p class="mu sm">This deletes your sign-in, profile, goals and notes for good. Laps saved on your PC stay there.</p><label class="ck"><input type="checkbox" id="a4"> Also delete my laps online</label>${pwBox("a3","Password","current-password")}<p class="sm bad" id="ae3" role="alert"></p><button class="wide go2 bad">Delete my account</button></form></details>
+  ${info?.owner?"":`<details style="margin:0"><summary>Delete account</summary><form id="af3"><p class="mu sm">This deletes your sign-in, profile, goals and notes for good. Laps saved on your PC stay there.</p><label class="ck"><input type="checkbox" id="a4"> Also delete my laps online</label>${pwBox("a3","Password","current-password")}<p class="sm bad" id="ae3" role="alert"></p><button class="wide go2 bad">Delete my account</button></form></details>`}
   <button id="sw" class="wide">Sign out</button>`;
 const agoText=t=>{const m=(Date.now()-new Date(t))/6e4;return m<10?"Active now":m<60?Math.round(m)+" minutes ago":m<1440?(h=>h+(h===1?" hour ago":" hours ago"))(Math.round(m/60)):(d=>d+(d===1?" day ago":" days ago"))(Math.round(m/1440))};
+// The owner's list: who's asking to get in, and who's in. Pick whose laps are theirs, since some people race under another name.
+function paintPeople(){const E=$("#pp");if(!E||!info?.owner)return;const W=info.people.filter(p=>!p.driver),I=info.people.filter(p=>p.driver);
+  E.innerHTML=(W.length?`<div class="fix"><h3>Waiting to get in</h3><p class="mu sm">Emails aren't checked, so only let in people you know.</p>${W.map((p,i)=>{const same=info.free.find(d=>d.toLowerCase()===p.name.toLowerCase());return`<div class="ask" data-id="${esc(p.id)}"><p><b>${esc(p.name)}</b><br><span class="mu sm">${esc(p.email)}</span></p><label for="as${i}">Their laps</label><select id="as${i}">${same?"":`<option value="${esc(p.name)}">No laps yet, start as ${esc(p.name)}</option>`}${info.free.map(d=>`<option value="${esc(d)}"${d===same?" selected":""}>${esc(d)}'s laps</option>`).join("")}</select><div class="btns"><button class="p" data-in>Let in</button><button data-no>Turn away</button></div></div>`}).join("")}</div>`:"")
+    +(I.length?`<h3 style="margin-top:18px">People you let in</h3>${I.map(p=>`<div class="rec" data-id="${esc(p.id)}"><span><b>${esc(p.driver)}</b><br><span class="mu sm">${esc(p.email)}</span></span><button data-no aria-label="Remove ${esc(p.driver)}">Remove</button></div>`).join("")}`:"");
+  const act=async(b,d)=>{b.disabled=true;const id=b.closest("[data-id]").dataset.id;try{const r=await rpc("ps_account_decide",{p_token:pin,p_id:id,p_driver:d});if(r.status!=="ok"&&r.status!=="gone"){b.disabled=false;return toast(SAY[r.status]||NONET)}toast(d?`${d} is in`:"Removed");await checkIn();await pullPeople();paintPeople()}catch(e){b.disabled=false;toast(NONET)}};
+  E.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>act(b,b.closest(".ask").querySelector("select").value));
+  E.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure="1";b.textContent="Tap again";return}act(b,null)})}
 const gone=async()=>{await forget();note="You were signed out. Sign in again.";draw()};
-async function paintDevices(){const id=run;try{const r=await rpc("ps_account_me",{p_token:pin});if(id!==run||!$("#dv"))return;
+async function paintDevices(){const id=run;try{const r=await rpc("ps_account_me",{p_token:pin});if(id!==run||!$("#dv"))return;const was=info?.owner;info=r;dot();if(!!was!==!!r.owner)return draw();paintPeople();
     $("#dv").innerHTML=r.devices.map(x=>`<div class="rec"><span><b>${esc(x.device||"Phone")}</b><br><span class="mu sm">${x.here?"This one":agoText(x.last_at)}</span></span>${x.here?"":`<button data-x="${esc(x.id)}" aria-label="Sign out ${esc(x.device||"phone")}">Sign out</button>`}</div>`).join("");
     document.querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{await rpc("ps_account_out",{p_token:pin,p_id:b.dataset.x});toast("Signed out there");paintDevices()}catch(e){b.disabled=false;toast(NONET)}})}
   catch(e){if(e.gone)return gone();if($("#dv"))$("#dv").innerHTML=`<p class="mu sm">Unable to load this right now.</p>`}}
 function bindAcct(unsent){
-  bindEyes();paintDevices();
+  bindEyes();paintPeople();paintDevices();
   $("#sw").onclick=async e=>{if(await unsent(e.target))return;const t=pin;await forget();draw();scrollTo(0,0);rpc("ps_account_out",{p_token:t}).catch(()=>{})};
+  onForm("#af0","#ae0",async()=>{const r=await rpc("ps_account_email",{p_token:pin,p_password:$("#a6").value,p_new:$("#a5").value});if(r.status!=="ok")return r.status==="wrong"?"That password isn't right. Try again.":r.status==="taken"?"Another account uses that email.":SAY[r.status];acct=r.email;ls.set("acct",acct);draw();toast("Email changed")});
   onForm("#af1","#ae1",async()=>{const r=await rpc("ps_account_password",{p_token:pin,p_password:$("#a0").value,p_new:$("#a1").value});if(r.status!=="ok")return r.status==="wrong"?"That isn't your current password. Try again.":SAY[r.status];draw();toast("Password changed")});
   onForm("#af2","#ae2",async()=>{const r=await rpc("ps_account_recovery",{p_token:pin,p_password:$("#a2").value});if(r.status!=="ok")return r.status==="wrong"?"That password isn't right. Try again.":SAY[r.status];recov=r.recovery;draw();scrollTo(0,0)});
-  onForm("#af3","#ae3",async()=>{const r=await rpc("ps_account_delete",{p_token:pin,p_password:$("#a3").value,p_laps:$("#a4").checked});if(r.status!=="ok")return r.status==="wrong"?"That password isn't right. Try again.":SAY[r.status];await forget();draw();scrollTo(0,0);toast("Account deleted")});
+  if($("#af3"))onForm("#af3","#ae3",async()=>{const r=await rpc("ps_account_delete",{p_token:pin,p_password:$("#a3").value,p_laps:$("#a4").checked});if(r.status!=="ok")return r.status==="wrong"?"That password isn't right. Try again.":SAY[r.status];await forget();draw();scrollTo(0,0);toast("Account deleted")});
 }
 function bind(){
   const t=$("#st");if(t)t.onchange=()=>{pickC=null;sel={track:t.value,a:"",b:"",s:""};zi=0;q=round=null;draw()};
@@ -550,10 +556,10 @@ function studyView(g){
 function bindModes(g){document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;studyView(g)})}
 let busy=false;
 async function sync(first){
-  if(!code||busy||invited())return false;busy=true;const mine0=code;
+  if(waiting){await checkIn();return false}if(!code||busy)return false;busy=true;const mine0=code;
   try{const r=await rpc("ps_sync_list",{p_code:code});if(mine0!==code)return false;const s=JSON.stringify(r),changed=s!==JSON.stringify(laps);laps=r;ls.set("laps",s);draw.err="";
     $("#sync").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-    await pushMe();const pc=await pullPeople();if(mine0!==code)return false;
+    await pushMe();const pc=await pullPeople();if(!first)checkIn();if(mine0!==code)return false;
     if(!first&&me&&!want&&!making&&!signed()&&accts.includes(me)){want=me;draw();return true} // they made an account on another phone
     if((changed||pc)&&!first&&!want&&!editing&&!making&&!recov&&!M.contains(document.activeElement)&&(!me||view==="team"||view==="home"||(laps.length&&view!=="me"&&!byId(sel.a))))draw();
     (async()=>{const keep=new Set(r.map(l=>l.id+"|"+l.rev));for(const k of await store("getAllKeys")||[])if(!keep.has(k))store("delete",k);for(const l of r)try{await raw(l)}catch(e){break}})();
@@ -670,6 +676,8 @@ function tickLive(){
   let i=Math.min(N-1,Math.max(0,Math.round(live.d/liveG.L*N)));const to=liveG.t[i]+ago;while(i<N-1&&liveG.t[i]<to)i++;
   const p=at(i);dot.setAttribute("transform",`translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);dot.setAttribute("visibility",live.pit?"hidden":"visible")}
 $("#nav").onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(v){view=v;pickC=null;prof="";editing=false;draw();scrollTo(0,0)}};
+if(me&&pin&&!signed()&&!DEMO)making=true; // a phone with a PIN gets asked to set up its account when it opens
+setInterval(()=>{if(waiting&&!document.hidden)checkIn()},10000);
 holdCode();draw();if(late)toast(late);if(code)sync();
 if(!DEMO||DEMO.live){pollLive();setInterval(()=>{if(!document.hidden){tickLive();tickRadio()}},100)}
 setInterval(()=>{if(!document.hidden)sync()},60000);addEventListener("online",()=>sync());document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
