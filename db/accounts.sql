@@ -18,6 +18,7 @@ create table purple_sector.accounts (
   team_id uuid,
   driver text,
   owner boolean not null default false,
+  downloads int not null default 0,
   fails int not null default 0,
   locked_until timestamptz,
   created_at timestamptz not null default now(),
@@ -301,6 +302,22 @@ begin
   end if;
   delete from purple_sector.members where team_id = a.team_id and driver = a.driver; -- takes the account and phones with it
   return jsonb_build_object('status', 'ok');
+end $$;
+
+-- The PC app, only for people who are signed in and let in. Same upload the tester links use.
+create function public.ps_account_download(p_token text, p_full boolean default false) returns jsonb language plpgsql security definer set search_path to '' as $$
+declare s purple_sector.sessions := purple_sector.session_for(p_token); a purple_sector.accounts; f purple_sector.tester_app;
+begin
+  if s.id is null then raise exception 'signed out' using errcode = '28000'; end if;
+  select * into a from purple_sector.accounts where id = s.account_id for update;
+  if a.team_id is null then return jsonb_build_object('status', 'waiting', 'name', a.name); end if;
+  select * into f from purple_sector.tester_app where team_id = a.team_id;
+  if f.team_id is null then return jsonb_build_object('status', 'not up', 'name', a.name); end if;
+  if p_full then
+    if a.downloads >= 30 then return jsonb_build_object('status', 'limit', 'name', a.name); end if;
+    update purple_sector.accounts set downloads = downloads + 1 where id = a.id;
+  end if;
+  return jsonb_build_object('status', 'ok', 'name', a.name, 'uploaded_at', f.uploaded_at, 'data', case when p_full then encode(f.data, 'base64') end);
 end $$;
 
 -- ---- who may call what

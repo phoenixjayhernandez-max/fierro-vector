@@ -190,14 +190,16 @@ async function adopt(r){ // this phone is now signed in to an account
   if(me!==r.driver&&(me||code)){laps=[];people={};seen=null;for(const k of["laps","people","seen","dirty"])ls.del(k)}
   code=pin=r.token;acct=r.email;recov=r.recovery||"";screen=note="";making=false;ls.set("code",code);ls.set("pin",pin);ls.set("acct",acct);as="";ls.del("as");
   waiting=r.driver?"":r.name;if(waiting){ls.set("wait",waiting);me="";ls.del("me");history.replaceState(null,"",location.pathname);draw();scrollTo(0,0);return}ls.del("wait");
-  for(let n=0;busy&&n<50;n++)await new Promise(z=>setTimeout(z,100));await sync(true);enter(r.driver)}
+  for(let n=0;busy&&n<50;n++)await new Promise(z=>setTimeout(z,100));await sync(true);enter(r.driver);if(!recov)goNext()}
+// The download page sends people here to sign in, then they go back to it.
+function goNext(){try{if(sessionStorage.getItem("fv-next")!=="get")return;sessionStorage.removeItem("fv-next");location.href="../get/"}catch(e){}}
 function askCode(){
   const d=want;
   M.innerHTML=`<div class="field hi">${LOGO}<h2>${d?`Welcome back, ${esc(nm(d))}`:"Sign in"}</h2>${d?`<p>You have an account now. Sign in with it.</p>`:ls.get("tester")?`<p>See which corners cost you the most, learn how to fix them, and check that you're getting faster.</p>`:`<p>Fierro Vector is in private testing.</p>`}</div>
   ${note||draw.err?`<p class="bad" role="alert">${esc(note||draw.err)}</p>`:""}
   <form id="sf">${mailBox("su",acct)}${pwBox("sp","Password","current-password")}<p id="se" class="sm bad" role="alert"></p><button class="p wide">Sign in</button></form><button class="tx" id="fg">Forgot your password?</button>
   ${d?`<button class="wide" id="nb">I'm not ${esc(nm(d))}</button>`:`<div class="sect"><h3>New here?</h3><p class="mu">Make an account with your email. Phoenix lets you in while we're testing.</p><button class="wide" id="nn">Create account</button></div>
-  ${ls.get("tester")?`<p class="or">Just looking?</p><a class="btn wide mid" href="demo/">Try the demo</a>`:""}`}`;
+  <p class="or">Just looking?</p><a class="btn wide mid" href="demo/">Try the demo</a>`}`;
   bindEyes();$("#fg").onclick=()=>{typedUser=$("#su").value.trim();screen="forgot";draw();scrollTo(0,0)};if($("#nn"))$("#nn").onclick=()=>{typedUser=$("#su").value.trim();note=draw.err="";screen="new";draw();scrollTo(0,0)};if($("#nb"))$("#nb").onclick=async()=>{await forget();draw()};
   onForm("#sf","#se",async()=>{const r=await rpc("ps_account_login",{p_email:$("#su").value,p_password:$("#sp").value,p_device:device()});if(r.status!=="ok"){$("#sp").select();return SAY[r.status]}draw.err="";await adopt(r)});
 }
@@ -211,7 +213,7 @@ function askForgot(){
 function showRecovery(){
   M.innerHTML=`<h2>Save your recovery code</h2><p class="mu">It's the only way back in if you forget your password, because we can't email you a reset yet. Keep it in your notes or password manager.</p><p class="rcode num">${esc(recov)}</p><button class="wide" id="rcp">Copy code</button><button class="p wide" id="rok">I saved it</button><p class="mu sm">You can make a new one any time in Me.</p>`;
   $("#rcp").onclick=async()=>{try{await navigator.clipboard.writeText(recov);toast("Recovery code copied")}catch(e){toast("Couldn't copy it. Press and hold the code instead.")}};
-  $("#rok").onclick=()=>{recov="";draw();scrollTo(0,0)};
+  $("#rok").onclick=()=>{recov="";draw();scrollTo(0,0);if(me)goNext()};
 }
 // Signed up, not in yet. Checks on its own, so the app opens by itself once they're let in.
 function waitView(){
@@ -422,7 +424,7 @@ function meView(){
   $("#cp").onsubmit=async e=>{e.preventDefault();const a=$("#c0").value,b=$("#c1").value;try{const r=await rpc("ps_member_pin",{p_code:code,p_driver:me,p_pin:a,p_new:b});if(r.status==="ok"){pin=b;ls.set("pin",b);pushMe();draw();toast("PIN changed")}else $("#cpe").textContent=r.status==="none"?"Your sign-in hasn't synced yet. Try again when you have signal.":pinErr(r.status)}catch(x){$("#cpe").textContent="Unable to connect, so your PIN didn't change. Check your signal and try again."}};
   let armed=false;$("#out").onclick=async e=>{if(await unsent(e.target))return;if(!armed&&!e.target.dataset.sure){armed=true;$("#out").textContent="Tap again to disconnect";return}await forget();draw()};
 }
-const acctBox=n=>`<p><b>${esc(acct)}</b><br><span class="mu sm">${n?"Connected to your PC":"Waiting for your first lap"} as ${esc(me)}</span></p><div id="pp"></div>
+const acctBox=n=>`<p><b>${esc(acct)}</b><br><span class="mu sm">${n?"Connected to your PC":"Waiting for your first lap"} as ${esc(me)}</span></p><div id="pp"></div><p><a href="../get/" style="color:var(--acc);font-weight:600">Get the PC app</a></p>
   <h3 style="margin-top:18px">Where you're signed in</h3><div id="dv"><p class="mu sm">Checking</p></div>
   <details><summary>Change email</summary><form id="af0">${mailBox("a5")}${pwBox("a6","Password","current-password")}<p class="sm bad" id="ae0" role="alert"></p><button class="wide go2">Change email</button></form></details>
   <details style="margin:0"><summary>Change password</summary><form id="af1"><input type="text" name="email" autocomplete="username" value="${esc(acct)}" hidden>${pwBox("a0","Current password","current-password")}${pwBox("a1","New password, 8 characters or more","new-password",8)}<p class="mu sm">This signs you out everywhere except here.</p><p class="sm bad" id="ae1" role="alert"></p><button class="wide go2">Change password</button></form></details>
