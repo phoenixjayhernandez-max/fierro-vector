@@ -91,7 +91,7 @@ function prep(o){
     const f=Math.min(1,Math.max(0,(d-c.d[i])/((c.d[i+1]-c.d[i])||1)));
     for(const m of["t","spd","thr","brk","x","z"])g[m][k]=c[m][i]+(c[m][i+1]-c[m][i])*f;
     if(o.meta.game==="LMU")g.x[k]=-g.x[k]; // LMU's x axis runs the other way, so flip it or the map is mirrored
-    g.gear[k]=c.gear[f<.5?i:i+1];if(c.lat&&c.edge){(g.lat??=[])[k]=c.lat[i]+(c.lat[i+1]-c.lat[i])*f;(g.edge??=[])[k]=c.edge[f<.5?i:i+1]}}
+    g.gear[k]=c.gear[f<.5?i:i+1];for(const m of["rpm","str"])if(c[m])(g[m]??=[])[k]=c[m][i]+(c[m][i+1]-c[m][i])*f;if(c.lat&&c.edge){(g.lat??=[])[k]=c.lat[i]+(c.lat[i+1]-c.lat[i])*f;(g.edge??=[])[k]=c.edge[f<.5?i:i+1]}}
   g.zones=zones(g);return g;
 }
 // Slow spots: dips in speed of at least 12 km/h. These are numbered by us, not official turn numbers.
@@ -124,6 +124,7 @@ function fix(){ // keep the picks valid: race your last clean lap against your b
   const on=onTrack(),my=mineOn(sel.track),z=lasts[sel.track];
   if(!on.some(l=>l.id===sel.a))sel.a=(z||my||on[0]).id;
   if(!on.some(l=>l.id===sel.s))sel.s=(my||on[0]).id;
+  if(!on.some(l=>l.id===sel.f))sel.f=(my||on[0]).id;
   if(!on.some(l=>l.id===sel.b)||sel.b===sel.a)sel.b=(sel.a===z?.id&&my||on.find(l=>l.id!==sel.a&&l.driver!==byId(sel.a).driver)||on.find(l=>l.id!==sel.a)||{id:""}).id;
 }
 const lapName=l=>`${l.driver===me?l.last?"Your last lap":"Your best":nm(l.driver)}, ${fmt(l.lap_time)}, ${car(l.car)}`;
@@ -152,7 +153,7 @@ function chart(title,series,h,unit){
 function scrub(say,on){stopRace();const r=$("#sc");if(!r)return;scrub.on=on;const go=()=>{const i=+r.value,p=mapSVG.P(i),d=$("#dot");d.setAttribute("transform",`translate(${p[0]} ${p[1]})`);d.setAttribute("visibility","visible");scrub.on?.(i);document.querySelectorAll(".cur").forEach(c=>{c.setAttribute("x1",i/N*600);c.setAttribute("x2",i/N*600)});$("#rd").textContent=say(i)};r.oninput=go;go();document.querySelectorAll("svg.ch").forEach(c=>{const mv=e=>{const b=c.getBoundingClientRect();r.value=Math.max(0,Math.min(N-1,Math.round((e.clientX-b.left)/b.width*N)));go()};c.onpointerdown=e=>{mv(e);c.onpointermove=mv};c.onpointerup=c.onpointercancel=()=>{c.onpointermove=null}})}
 
 async function draw(){
-  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want||!!recov||making||!!waiting;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="lap"?"cmp":view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want||!!recov||making||!!waiting;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(recov)return showRecovery();
   if(!code)return screen==="forgot"?askForgot():screen==="new"?askNew(""):askCode();
   if(waiting)return waitView();
@@ -170,8 +171,8 @@ async function draw(){
   fix();
   if(view==="own"){M.innerHTML=`<div class="field">${pickTrack()}<div class="sk" style="height:300px;margin-top:14px"></div></div>`;try{const o=await holders(sel.track);if(id===run)ownView(o)}catch(e){if(id===run)noLoad()}return}
   M.innerHTML=`<div class="field"><div class="sk" style="height:52px"></div><div class="sk" style="height:300px;margin-top:14px"></div></div>`;
-  try{const a=await load(byId(view==="study"?sel.s:sel.a)),b=view==="cmp"&&sel.b?await load(byId(sel.b)):null;if(id!==run)return;
-    view==="lap"?lapView(a):view==="cmp"?cmpView(a,b):studyView(a)}
+  try{const a=await load(byId(view==="study"?sel.s:view==="data"?sel.f:sel.a)),b=view==="cmp"&&sel.b?await load(byId(sel.b)):null;if(id!==run)return;
+    view==="data"?dataView(a):view==="cmp"?cmpView(a,b):studyView(a)}
   catch(e){console.error(e);if(id===run)noLoad()}
 }
 function noLoad(){M.innerHTML=`<div class="field">${pickTrack()}</div><h2>This lap didn't load</h2><p class="mu">${navigator.onLine?"Try again in a moment.":"You're offline and this lap isn't saved on your phone yet."}</p><button id="again">Try again</button>`;bind();$("#again").onclick=draw}
@@ -306,13 +307,14 @@ async function home(id){
       :Q?`<p class="mu sm">${when(Q.at)}</p><div class="list" style="--w:84px"><div class="ln"><b class="num">${fmt(Q.best)}</b><span class="mu">Best that run</span><span class="num">${Math.abs(Q.best-l.lap_time)>.0005?off(Q.best):""}</span></div><div class="ln"><b class="num">${fmt(Q.avg)}</b><span class="mu">Average of ${Q.laps}</span><span class="num">${off(Q.avg)}</span></div></div>`:`<p class="mu">Your laps show up here after your next run.</p>`,
     progress:R.length>1?`<p><b>${df>.05?`Your average is ${df.toFixed(2)}s quicker`:df<-.05?`Your average is ${(-df).toFixed(2)}s slower`:"Your pace is steady"}</b> <span class="mu">over ${R.length} runs here</span></p>${runsSVG(R)}${ideal?`<p class="mu sm">Possible is your best run through every corner, put together. It's ${(l.lap_time-p.ideal).toFixed(2)}s under your best.</p>`:""}`:`<p class="mu">Your progress shows up here after 2 runs.</p>`};
   if(lasts[sel.track])tabs.laps+=`<button class="tx" id="lastcmp">Race your last clean lap against your best</button>`;
-  M.innerHTML=`<div class="field home">${pick}${map}<div class="stats">${stat("Best",fmt(l.lap_time))}${Number.isFinite(lastBest)?stat("Last run",fmt(lastBest)):""}${ideal?stat("Possible",fmt(p.ideal)):""}</div></div>${lead}
+  M.innerHTML=`<div class="field home">${pick}${map}<div class="stats">${stat("Best",fmt(l.lap_time))}${Number.isFinite(lastBest)?stat("Last run",fmt(lastBest)):""}${ideal?stat("Possible",fmt(p.ideal)):""}</div><button class="wide" id="alld">See all the data from this lap</button></div>${lead}
   <div class="seg" role="group" aria-label="Show">${[["corners","Corners"],["laps","Laps"],["progress","Progress"]].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${n}</button>`).join("")}</div>${Object.keys(tabs).map(k=>`<div data-pane="${k}"${k===tab?"":" hidden"}>${tabs[k]}</div>`).join("")}`;
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",x===b));document.querySelectorAll("[data-pane]").forEach(x=>x.hidden=x.dataset.pane!==tab)});
   bind();
   document.querySelectorAll("[data-study]").forEach(b=>b.onclick=()=>{const d=+b.dataset.study,z=g.zones.map((z,j)=>[Math.abs(z.i-at(d)),j]).sort((a,b)=>a[0]-b[0])[0];zi=z?z[1]:0;sel.s=l.id;mode="guide";q=round=null;view="study";draw();scrollTo(0,0)});
   if($("#pset"))$("#pset").onclick=async()=>{const r=await saveMe({plan:{...mine().plan,[sel.track]:{n:c.n,d:c.d,from:c.lost,at:p.at}}});draw();scrollTo(0,0);toast(r===true?`${c.n} is your focus`:savedMsg(r))};
   if($("#pdone"))$("#pdone").onclick=async()=>{const pl={...mine().plan};delete pl[sel.track];await saveMe({plan:pl});draw();scrollTo(0,0)};
+  $("#alld").onclick=()=>{sel.f=l.id;view="data";draw();scrollTo(0,0)};
   if($("#lastcmp"))$("#lastcmp").onclick=()=>{sel.a=lasts[sel.track].id;sel.b=l.id;view="cmp";draw();scrollTo(0,0)};
 }
 // ---- Who holds each corner
@@ -403,8 +405,8 @@ function profile(d){
   <h2>${self?"Your":"Personal"} bests</h2>${S.on.length?S.on.map(t=>{const l=t.d[d],g=l.lap_time-t.rows[0].lap_time;return`<button class="rec" data-l="${esc(l.id)}"><span><b>${esc(shortTrack(t.track))}</b><br><span class="mu sm">${esc(brand(l.car))}${p.quiz?.[t.game+"|"+t.track]!=null?`, quiz ${p.quiz[t.game+"|"+t.track]} of 10`:""}</span></span><span class="num">${fmt(l.lap_time)}<br><span class="mu sm">${g?"+"+g.toFixed(3):t.rows.length>1?"fastest":""}</span></span></button>`}).join(""):`<p class="mu">${self?`Set your name to "${esc(me)}" in Fierro Vector on your PC, then drive a clean lap.`:"No laps uploaded yet."}</p>`}`;
 }
 function bindProfile(){
-  document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{const l=byId(b.dataset.l);sel={track:key(l),a:l.id,b:"",s:""};zi=0;q=round=null;view="lap";draw();scrollTo(0,0)});
-  document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>{const T=best().find(t=>t.game+"|"+t.track===b.dataset.c);sel={track:b.dataset.c,a:T.d[me].id,b:T.d[prof].id,s:""};zi=0;q=round=null;view="cmp";draw();scrollTo(0,0)});
+  document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{const l=byId(b.dataset.l);sel={track:key(l),a:l.id,f:l.id,b:"",s:""};zi=0;q=round=null;view="data";draw();scrollTo(0,0)});
+  document.querySelectorAll("button[data-c]").forEach(b=>b.onclick=()=>{const T=best().find(t=>t.game+"|"+t.track===b.dataset.c);sel={track:b.dataset.c,a:T.d[me].id,f:T.d[me].id,b:T.d[prof].id,s:""};zi=0;q=round=null;view="cmp";draw();scrollTo(0,0)});
 }
 function meView(){
   if(prof&&prof!==me){M.innerHTML=`<button id="bk" style="margin:4px 0 12px">Back</button>${profile(prof)}`;$("#bk").onclick=()=>{prof="";view="team";draw();scrollTo(0,0)};return bindProfile()}
@@ -456,13 +458,38 @@ function bind(){
   const t=$("#st");if(t)t.onchange=()=>{pickC=null;sel={track:t.value,a:"",b:"",s:""};zi=0;q=round=null;draw()};
   document.querySelectorAll("select[data-w]").forEach(s=>s.onchange=()=>{sel[s.dataset.w]=s.value;zi=0;q=round=null;draw()});
 }
-const readout=`<input type="range" id="sc" min="0" max="${N-1}" value="0" aria-label="Move around the lap"><p id="rd" class="num" style="font-size:19px"></p>`;
 function mineHere(){const p=mine(),g=p.goals?.[sel.track],others=Object.keys(people).filter(d=>d!==me&&people[d].notes?.[sel.track]);
   return`<form class="sect" id="gf"><h3>Your notes for this track</h3><label for="gl">Goal lap time</label><input id="gl" autocomplete="off" placeholder="1:50.000" value="${g?fmt(g):""}"><label for="gn">Notes</label><textarea id="gn" rows="3" maxlength="500" placeholder="What to remember next time">${esc(p.notes?.[sel.track]||"")}</textarea><p class="sm bad" id="ge" role="alert"></p><button class="p wide">Save</button>${others.map(d=>`<p style="margin-top:14px"><b style="color:${col(d)}">${esc(nm(d))}</b><br>${esc(people[d].notes[sel.track])}</p>`).join("")}</form>`}
 function bindHere(){$("#gf").onsubmit=async e=>{e.preventDefault();const v=$("#gl").value.trim(),t=v?parseT(v):null;if(v&&!t){$("#ge").textContent="Write the time like 1:50.000";$("#gl").focus();return}$("#ge").textContent="";const goals={...mine().goals},notes={...mine().notes},n=$("#gn").value.trim();if(t)goals[sel.track]=t;else delete goals[sel.track];if(n)notes[sel.track]=n;else delete notes[sel.track];toast(savedMsg(await saveMe({goals,notes})))}}
-function lapView(g){
-  M.innerHTML=`<div class="field">${pickTrack()}<div style="margin-top:12px">${pickLap("sa","Lap","a")}</div>${mapSVG(g,{zones:g.zones,names:names(g).short,c1:col(byId(sel.a).driver)})}${readout}</div><div class="row" style="margin-top:16px"><button id="go">Race this lap</button></div><div class="sect"><h3 style="margin-bottom:12px">Pedals and speed</h3>${chart("Speed",[{v:g.spd.map(v=>v*.621371),c:"var(--ink)"}],150," mph")}${chart("Throttle (green) and brake (red)",[{v:g.thr.map(v=>v*100),c:"var(--gr)"},{v:g.brk.map(v=>v*100),c:"var(--rd)"}],110,"%")}</div>`+mineHere();
-  bind();bindHere();$("#go").onclick=()=>{view="cmp";draw();scrollTo(0,0)};scrub(i=>`${mph(g.spd[i])} mph, ${ord(g.gear[i])} gear, throttle ${Math.round(g.thr[i]*100)}%, brake ${Math.round(g.brk[i]*100)}%`);
+// ---- Everything recorded about one lap
+let dtab="charts";
+const F=c=>Math.round(c*1.8+32),nice=(v,d=0)=>v.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}),secT=t=>t>=60?fmt(t):t.toFixed(3);
+const isNum=v=>typeof v==="number"&&Number.isFinite(v),four=a=>Array.isArray(a)&&a.length===4&&a.every(isNum);
+// Between gears the game reports neutral for a moment, so hold the last gear instead.
+const gears=g=>{let k=g.gear.find(x=>x>0)||0;return g.gear.map(x=>x>0?k=x:k)};
+function dataView(g){
+  const l=byId(sel.f),m=l.last?{}:g.meta,own=l.driver===me,home=l.last?laps.find(x=>"last:"+x.id===l.id):l,p=own?cache.get(home.id+"|"+home.rev)?.meta.practice:null,nms=names(g),gr=gears(g);
+  const lostAt=j=>p?.corners?.find(c=>c.n===nms.full[j])?.lost,anyLost=g.zones.some((_,j)=>isNum(lostAt(j)));
+  const cell=(n,v,x="")=>`<div><span>${n}</span><b>${v}</b>${x?`<span>${x}</span>`:""}</div>`,S=Array.isArray(m.sectors)&&m.sectors.length===3&&m.sectors.every(isNum)?m.sectors:null;
+  const T=four(m.tyre_temp),P=four(m.tyre_psi),W=four(m.tyre_wear),tires=T||P||W?`<h3>Tires</h3><div class="tires">${["Front left","Front right","Rear left","Rear right"].map((n,i)=>{const v=[T&&F(m.tyre_temp[i])+"°F",P&&m.tyre_psi[i].toFixed(1)+" psi",W&&Math.round(m.tyre_wear[i]*100)+"% tread left"].filter(Boolean);return`<div><span>${n}</span><b>${v[0]}</b>${v.slice(1).map(x=>`<span>${x}</span>`).join("")}</div>`}).join("")}</div><p class="mu sm">${[T&&"Temperature is the average over the lap.",(P||W)&&`${P&&W?"Pressure and tread are":P?"Pressure is":"Tread is"} from the end of it.`].filter(Boolean).join(" ")}</p>`:"";
+  const fuel=[isNum(m.fuel_used)&&cell("Fuel used",nice(m.fuel_used/3.78541,2)+" gal"),isNum(m.ve_used)&&cell("Energy used",(m.ve_used*100).toFixed(1)+"%"),isNum(m.fuel_cap)&&cell("Tank size",nice(m.fuel_cap/3.78541,1)+" gal")].filter(Boolean).join("");
+  const sky=[isNum(m.air)&&cell("Air",F(m.air)+"°F"),isNum(m.road)&&cell("Track",F(m.road)+"°F"),isNum(m.wet)&&cell("Surface",m.wet>.02?Math.round(m.wet*100)+"% wet":"Dry"),typeof m.kind==="string"&&m.kind&&cell("Session",esc(m.kind[0].toUpperCase()+m.kind.slice(1)),isNum(m.recorded_at)?new Date(m.recorded_at*1e3).toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"}):"")].filter(Boolean).join("");
+  const R=p?.session?.laps||[],runs=p?.runs||[],day=t=>new Date(t*1e3).toLocaleDateString([],{month:"short",day:"numeric"});
+  const panes={
+    charts:chart("Speed",[{v:g.spd.map(v=>v*.621371),c:"var(--ink)"}],150," mph")+chart("Gas",[{v:g.thr.map(v=>v*100),c:"var(--gr)"}],90,"%")+chart("Brake",[{v:g.brk.map(v=>v*100),c:"var(--rd)"}],90,"%")+chart("Gear",[{v:gr,c:"var(--ink)"}],90,"")+(g.rpm?chart("Engine speed",[{v:g.rpm,c:"var(--ink)"}],100," rpm"):"")+(g.str?chart("Steering (up is right)",[{v:g.str.map(v=>v*100),c:"var(--ink)"}],100,"%"):"")+`<p class="mu sm">Left is the start of the lap, right is the finish. Drag on a chart to move around the lap.</p>`,
+    corners:g.zones.length?`<table class="tb"><thead><tr><th scope="col">Corner</th><th scope="col">Brake</th><th scope="col">Slowest</th><th scope="col">Gear</th><th scope="col">Time</th>${anyLost?'<th scope="col">Lost</th>':""}</tr></thead><tbody>${g.zones.map((z,j)=>{const f=facts(g,z),x=lostAt(j);return`<tr><th scope="row"><button data-c="${j}" aria-label="Study ${esc(nms.full[j])}">${esc(nms.full[j].replace(/^Corner /,""))}</button></th><td>${f.dist>3?ft(f.dist)+" ft":"None"}</td><td>${mph(f.min)} mph</td><td>${f.gear}</td><td>${f.time.toFixed(2)}</td>${anyLost?`<td class="${x>=.02?"bad":"mu"}">${isNum(x)?"+"+x.toFixed(2):""}</td>`:""}</tr>`}).join("")}</tbody></table><p class="mu sm">Brake is how far before the slowest point. Time is in seconds.${anyLost?" Lost is your usual loss against your best.":""} Tap a corner to study it.</p>`:`<p class="mu">No slow corners found on this lap.</p>`,
+    car:tires||fuel||sky?`${tires}${fuel?`<h3>Fuel</h3><div class="facts">${fuel}</div>`:""}${sky?`<h3>Conditions</h3><div class="facts">${sky}</div>`:""}`:`<p class="mu">Your PC didn't save tire or fuel numbers for this lap.${l.last?" It keeps them for your best lap, so pick that one above.":""}</p>`,
+    laps:R.length||runs.length?`${R.length?`<h3>Last run, ${day(p.session.at)}</h3><div class="list" style="--w:58px">${R.map(x=>`<div class="ln${x.ok?"":" out"}"><span class="mu">Lap ${+x.no}</span><b class="num">${fmt(x.t)}</b><span class="mu sm">${!x.ok?"Doesn't count":x.best?"Your best":x.at_worst?`+${(+x.lost).toFixed(2)}s at ${esc(x.at_worst)}`:""}</span></div>`).join("")}</div>`:""}${runs.length?`<h3>Your runs here</h3><table class="tb"><thead><tr><th scope="col">Date</th><th scope="col">Laps</th><th scope="col">Best</th><th scope="col">Average</th></tr></thead><tbody>${runs.slice().reverse().map(x=>`<tr><th scope="row">${day(x.at)}</th><td>${+x.laps}</td><td>${fmt(x.best)}</td><td>${fmt(x.avg)}</td></tr>`).join("")}</tbody></table>`:""}`:`<p class="mu">${own?"Your lap list shows up here after a few clean laps in this car.":"Only your own lap list shows here."}</p>`};
+  panes.laps+=mineHere();
+  M.innerHTML=`<div class="field">${pickTrack()}<div style="margin-top:12px">${pickLap("sf","Lap","f")}</div>${S?`<div class="stats" style="margin-top:14px">${S.map((t,i)=>`<div><span>Sector ${i+1}</span><b class="num">${secT(t)}</b></div>`).join("")}</div>`:""}${mapSVG(g,{zones:g.zones,names:nms.short,c1:col(l.driver)})}
+  <input type="range" id="sc" min="0" max="${N-1}" value="0" aria-label="Move around the lap"><p id="rd" class="mu sm num" style="margin:0"></p><div class="now">${["mph","gear","rpm","gas","brake","steer"].map((n,i)=>`<div><b id="n${i}">-</b><span>${n}</span></div>`).join("")}</div></div>
+  <div class="seg four" role="group" aria-label="Show">${[["charts","Charts"],["corners","Corners"],["car","Tires &amp; fuel"],["laps","Laps"]].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k===dtab}">${n}</button>`).join("")}</div>${Object.keys(panes).map(k=>`<div class="pane" data-pane="${k}"${k===dtab?"":" hidden"}>${panes[k]}</div>`).join("")}`;
+  bind();
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{dtab=b.dataset.tab;document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",x===b));document.querySelectorAll("[data-pane]").forEach(x=>x.hidden=x.dataset.pane!==dtab)});
+  bindHere();
+  document.querySelectorAll(".tb [data-c]").forEach(b=>b.onclick=()=>{zi=+b.dataset.c;sel.s=l.id;mode="guide";q=round=null;view="study";draw();scrollTo(0,0)});
+  const set=(i,v)=>$("#n"+i).textContent=v,turn=v=>Math.abs(v)<.01?"0%":Math.round(Math.abs(v)*100)+"% "+(v>0?"R":"L");
+  scrub(i=>`${fmt(g.t[i])} into the lap`,i=>{set(0,mph(g.spd[i]));set(1,gr[i]);set(2,g.rpm?nice(Math.round(g.rpm[i])):"-");set(3,Math.round(g.thr[i]*100)+"%");set(4,Math.round(g.brk[i]*100)+"%");set(5,g.str?turn(g.str[i]):"-")});
 }
 function cmpView(a,b){
   const A=byId(sel.a),B=byId(sel.b);
@@ -475,10 +502,10 @@ function cmpView(a,b){
   <div class="race"><button class="p" id="play">Race it</button><p id="rd" class="num"></p></div><input type="range" id="sc" min="0" max="${N-1}" value="${cmpAt||0}" aria-label="Move around the lap">
   <p class="sm mu">Red is time lost. Green is time gained.</p></div>
   <h2>${A.lap_time>B.lap_time?`${(A.lap_time-B.lap_time).toFixed(3)}s to find`:"Where time is still lost"}</h2><div class="list" style="--w:${names(b).short.every((x,j)=>x||/^(Before|After)/.test(names(b).full[j]))?"74px":"112px"}">${ls2.length?ls2.map(x=>`<button class="ln" data-z="${x.j}"><b>${esc(names(b).full[x.j])}</b><span class="mu">${x.w.length?esc(x.w[0][0].toUpperCase()+x.w[0].slice(1)):x.head}</span><span class="num bad">+${x.loss.toFixed(2)}s</span></button>`).join(""):`<p class="mu">This lap doesn't lose much to ${esc(who)} at any one corner.</p>`}</div>
-  <details class="more"><summary>Speed, brake and gas charts</summary>${chart("Gap (up is time lost)",[{v:df,c:"var(--ink)"}],100,"s")}${chart("Speed",[{v:b.spd.map(v=>v*.621371),c:cB},{v:a.spd.map(v=>v*.621371),c:cA}],150," mph")}${chart("Brake",[{v:b.brk.map(v=>v*100),c:cB},{v:a.brk.map(v=>v*100),c:cA}],90,"%")}${chart("Throttle",[{v:b.thr.map(v=>v*100),c:cB},{v:a.thr.map(v=>v*100),c:cA}],90,"%")}<button class="tx" id="one">See this lap by itself</button></details>`;
+  <details class="more"><summary>Speed, brake and gas charts</summary>${chart("Gap (up is time lost)",[{v:df,c:"var(--ink)"}],100,"s")}${chart("Speed",[{v:b.spd.map(v=>v*.621371),c:cB},{v:a.spd.map(v=>v*.621371),c:cA}],150," mph")}${chart("Brake",[{v:b.brk.map(v=>v*100),c:cB},{v:a.brk.map(v=>v*100),c:cA}],90,"%")}${chart("Throttle",[{v:b.thr.map(v=>v*100),c:cB},{v:a.thr.map(v=>v*100),c:cA}],90,"%")}<button class="tx" id="one">See all the data from this lap</button></details>`;
   // The other car is drawn where it was at the same moment on the clock, like a ghost.
   const at=mapSVG.at,idx=(g,t)=>{let l=0,h=N-1;while(l<h){const m=(l+h)>>1;g.t[m]<t?l=m+1:h=m}return l};
-  bind();$("#one").onclick=()=>{view="lap";draw();scrollTo(0,0)};
+  bind();$("#one").onclick=()=>{sel.f=sel.a;view="data";draw();scrollTo(0,0)};
   scrub(i=>`${df[i]>=0?"+":"-"}${Math.abs(df[i]).toFixed(2)}s, ${mph(a.spd[i])} vs ${mph(b.spd[i])} mph`,i=>{const p=at(b,idx(b,a.t[i])),q=at(a,i);$("#dot2").setAttribute("transform",`translate(${p[0]} ${p[1]})`);$("#dot2").setAttribute("visibility","visible");$("#dot").setAttribute("transform",`translate(${q[0]} ${q[1]})`)});
   $("#play").onclick=()=>{if(raf)return stopRace();const r=$("#sc");if(+r.value>=N-2)r.value=0;$("#play").textContent="Pause";let t=a.t[+r.value],last=performance.now();
     const go=now=>{t+=Math.min(.1,(now-last)/1000)*3;last=now;const i=idx(a,t);r.value=i;r.oninput();if(i>=N-1)return stopRace();raf=requestAnimationFrame(go)};raf=requestAnimationFrame(go)};
