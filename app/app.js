@@ -2,6 +2,7 @@
 // Fierro Vector on the phone. Shows one driver what to work on, from the laps and practice summary their PC uploads.
 // Friends who share the same space show up in Team.
 const API="https://ktoacsbiefncbytfxdde.supabase.co/rest/v1/rpc/",KEY="sb_publishable_hW2_xFZ_prAl5tzpxHLrPA_G0r7ajvy";
+const VERSION="V40";
 const $=q=>document.querySelector(q),M=$("#m");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 // The demo (demo/) keeps everything in memory, so it can never touch a real sign-in on the same phone.
@@ -55,9 +56,12 @@ const shortTrack=t=>t.replace(/ International( Circuit)?$| Speedway$|^Circuit de
 const mph=k=>Math.round(k*.621371),ft=m=>Math.round(m*3.28084/5)*5;
 const ord=n=>n<1?"Neutral":n+(["th","st","nd","rd"][n]||"th");
 
+// Tells the owner page what broke. No name, email or lap goes with it, and each problem is sent once per visit.
+const told1=new Set;function oops(where,what){if(DEMO)return;const w=String(what||"unknown").replace(/[^\s@]+@[^\s@]+/g,"(email)").replace(/\b(fvs_)?[0-9a-f]{12,}\b/gi,"(id)").slice(0,160),k=where+w;if(told1.has(k)||told1.size>9||!navigator.onLine)return;told1.add(k);rpc("ps_problem",{p_where:String(where).slice(0,40),p_what:w,p_version:VERSION}).catch(()=>{})}
+addEventListener("error",e=>{if(e.message&&(!e.filename||e.filename.startsWith(location.origin)))oops("app",e.message+(e.lineno?" line "+e.lineno:""))});addEventListener("unhandledrejection",e=>{if(!/fetch|network|load failed/i.test(e.reason?.message||""))oops("app",e.reason?.message)});
 async function rpc(fn,body){if(DEMO)return DEMO.rpc(fn,body);
   const r=await fetch(API+fn,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
-  if(!r.ok){const j=await r.json().catch(()=>({}));throw Object.assign(new Error(j.message||"HTTP "+r.status),{bad:/bad team code/.test(j.message||""),gone:/signed out/.test(j.message||"")})}
+  if(!r.ok){const j=await r.json().catch(()=>({}));if(fn!=="ps_problem"&&!/bad team code|signed out/.test(j.message||""))oops(fn,j.message||"HTTP "+r.status);throw Object.assign(new Error(j.message||"HTTP "+r.status),{bad:/bad team code/.test(j.message||""),gone:/signed out/.test(j.message||"")})}
   return r.json();
 }
 // Lap traces are kept on the phone so they open with no signal.
@@ -156,7 +160,7 @@ function chart(title,series,h,unit){
 function scrub(say,on){stopRace();const r=$("#sc");if(!r)return;scrub.on=on;const go=()=>{const i=+r.value,p=mapSVG.P(i),d=$("#dot");d.setAttribute("transform",`translate(${p[0]} ${p[1]})`);d.setAttribute("visibility","visible");scrub.on?.(i);document.querySelectorAll(".cur").forEach(c=>{c.setAttribute("x1",i/N*600);c.setAttribute("x2",i/N*600)});$("#rd").textContent=say(i)};r.oninput=go;go();document.querySelectorAll("svg.ch").forEach(c=>{const mv=e=>{const b=c.getBoundingClientRect();r.value=Math.max(0,Math.min(N-1,Math.round((e.clientX-b.left)/b.width*N)));go()};c.onpointerdown=e=>{mv(e);c.onpointermove=mv};c.onpointerup=c.onpointercancel=()=>{c.onpointermove=null}})}
 
 async function draw(){
-  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want||!!recov||making||!!waiting;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="set"?su.from:view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want||!!recov||making||!!waiting;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="owner"?"me":view==="set"?su.from:view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(recov)return showRecovery();
   if(!code)return screen==="forgot"?askForgot():screen==="new"?askNew(""):askCode();
   if(waiting)return waitView();
@@ -169,6 +173,7 @@ async function draw(){
   if(view==="team")return team();
   if(view==="radio")return radioView();
   if(view==="set")return setupsView();
+  if(view==="owner")return ownerView();
   if(!laps.length)return firstLap();
   if(view==="home")return home(id);
   try{await practice(sel.track||key(laps.filter(l=>l.driver===me).pop()||laps[0]))}catch(e){}if(id!==run)return;
@@ -177,7 +182,7 @@ async function draw(){
   M.innerHTML=`<div class="field"><div class="sk" style="height:52px"></div><div class="sk" style="height:300px;margin-top:14px"></div></div>`;
   try{const a=await load(byId(view==="study"?sel.s:view==="data"?sel.f:sel.a)),b=view==="cmp"&&sel.b?await load(byId(sel.b)):null;if(id!==run)return;
     view==="data"?dataView(a):view==="cmp"?cmpView(a,b):studyView(a)}
-  catch(e){console.error(e);if(id===run)noLoad()}
+  catch(e){console.error(e);if(!(e instanceof TypeError&&/fetch|load failed/i.test(e.message)))oops("open "+view,e.message);if(id===run)noLoad()}
 }
 function noLoad(){M.innerHTML=`<div class="field">${pickTrack()}</div><h2>This lap didn't load</h2><p class="mu">${navigator.onLine?"Try again in a moment.":"You're offline and this lap isn't saved on your phone yet."}</p><button id="again">Try again</button>`;bind();$("#again").onclick=draw}
 const pwBox=(id,lab,ac,min)=>`<label for="${id}">${lab}</label><span class="pw"><input id="${id}" type="password" required maxlength="72"${min?` minlength="${min}"`:""} autocomplete="${ac}" autocapitalize="off" spellcheck="false"><button type="button" class="eye" data-eye="${id}" aria-pressed="false" aria-label="Show password">Show</button></span>`;
@@ -262,7 +267,7 @@ function bindPhoto(){ // shrink to a small square so it loads fast and drops the
 }
 // Making an account: someone new (d empty), a driver whose PC code is on this phone, or someone moving on from a PIN (up=true)
 function askNew(d,up){
-  M.innerHTML=`<h2>${up?"Set up your account":d?`Hi, ${esc(d)}`:"Create account"}</h2><p class="mu">${up?"Sign in on any phone with your email, even with your PC off. This replaces your PIN. Your laps, goals and notes stay put.":d?"Make an account and you're in. It works on any phone, even with your PC off.":"It works on any phone, even with your PC off."}</p><form id="pf1">${mailBox("nu",acct||typedUser)}${pwBox("np","Password, 8 characters or more","new-password",8)}<p class="mu sm">Don't reuse one from your email or bank.</p>${d?"":`<label for="nd">Your driver name</label><input id="nd" required maxlength="30" autocomplete="off"><p class="mu sm">Use the name you have in Fierro Vector on your PC.</p>`}<p class="sm bad" id="pe" role="alert"></p><button class="p wide">Create account</button></form><button class="wide" id="nw">${up?"Not now":d?`I'm not ${esc(d)}`:"Back"}</button>`;
+  M.innerHTML=`<h2>${up?"Set up your account":d?`Hi, ${esc(d)}`:"Create account"}</h2><p class="mu">${up?"Sign in on any phone with your email, even with your PC off. This replaces your PIN. Your laps, goals and notes stay put.":d?"Make an account and you're in. It works on any phone, even with your PC off.":"It works on any phone, even with your PC off."}</p><form id="pf1">${mailBox("nu",acct||typedUser)}${pwBox("np","Password, 8 characters or more","new-password",8)}<p class="mu sm">Don't reuse one from your email or bank.</p>${d?"":`<label for="nd">Your driver name</label><input id="nd" required maxlength="30" autocomplete="off"><p class="mu sm">Use the name you have in Fierro Vector on your PC.</p>`}<p class="sm bad" id="pe" role="alert"></p><p class="mu sm legal">By creating an account, you agree to the <a href="../terms/">terms</a> and the <a href="../privacy/">privacy policy</a>.</p><button class="p wide">Create account</button></form><button class="wide" id="nw">${up?"Not now":d?`I'm not ${esc(d)}`:"Back"}</button>`;
   bindEyes();$("#nw").onclick=()=>{making=false;screen=as="";ls.del("as");draw()};
   onForm("#pf1","#pe",async()=>{const n=d||$("#nd").value.trim();if(up)await pushMe();
     const r=await rpc("ps_account_new",{p_email:$("#nu").value,p_password:$("#np").value,p_name:n,p_device:device(),...(d?{p_code:code,p_pin:up?pin:"",p_data:clean({name:d,color:tone(d),iron:irony(d)})}:{})});
@@ -285,6 +290,20 @@ function runsSVG(R){
   ln=(k,c,w)=>`<path d="${R.map((r,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(r[k]).toFixed(1)).join("")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>${R.map((r,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(r[k]).toFixed(1)}" r="5" fill="${c}"/>`).join("")}`;
   return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average and best lap for your last ${R.length} sessions. Average went from ${fmt(R[0].avg)} to ${fmt(R[R.length-1].avg)}.">${ln("avg","var(--edge)",3)}${ln("best","var(--acc)",4)}</svg><div class="lg"><span><i style="background:var(--acc)"></i>Best lap</span><span><i style="background:var(--edge)"></i>Average lap</span><span class="mu">Lower is faster</span></div>`;
 }
+// ---- Owner page: only for the person who runs Fierro Vector. The server checks that, not this page.
+async function ownerView(){
+  const id=run,top=`<button class="tx" id="ob">Back to Me</button><h2 style="margin-top:6px">Owner page</h2>`,back=()=>$("#ob").onclick=()=>{view="me";draw();scrollTo(0,0)};
+  M.innerHTML=top+`<div class="sk" style="height:220px"></div>`;back();
+  let o;try{o=await rpc("ps_owner_stats",{p_token:pin})}catch(e){if(id!==run)return;M.innerHTML=top+`<p class="bad">${e.gone?"Only the owner can open this.":"This didn't load. Check your signal and try again."}</p><button id="again">Try again</button>`;back();$("#again").onclick=draw;return}
+  if(id!==run)return;
+  const ago=t=>t?agoText(t).replace("Active now","Just now"):"Never",cell=(n,v,x="")=>`<div><span>${n}</span><b>${v}</b><span>${x}</span></div>`,pct=(a,b)=>Math.min(100,Math.round(a/b*100)),bar=(n,a,b,t)=>`<div class="use"><div class="row"><span>${n}</span><span class="num sm">${t}</span></div><div class="ub"><i style="width:${Math.max(1,pct(a,b))}%${pct(a,b)>=80?";background:var(--rd)":""}"></i></div></div>`,mb=v=>(v/1e6).toFixed(1);
+  M.innerHTML=top+`<div class="facts">${cell("Accounts",o.accounts,o.new_week?`${o.new_week} new this week`:"none new this week")}${cell("Waiting to get in",o.waiting,o.waiting?"answer in Me":"nobody")}${cell("Laps saved",o.laps,`${o.laps_week} updated this week`)}${cell("Active this week",o.active_week,`of ${o.accounts} ${o.accounts===1?"account":"accounts"}`)}</div>
+  <h2>Problems</h2>${o.problems.length?`<div class="list own">${o.problems.map(p=>`<div class="ln"><b class="num">${p.times}x</b><span><b>${esc(OWHERE[p.where]||p.where)}</b><br><span class="mu sm">${esc(p.what)}</span></span><span class="mu sm">${ago(p.last_at)}<br>${esc(p.version)}</span></div>`).join("")}</div><p class="mu sm">From the last 30 days. These come from phones and browsers for now. PC problems will show here once the PC app reports them.</p>`:`<p class="good"><b>Nothing broke in the last 30 days</b></p>`}
+  <h2>Drivers</h2><div class="list own">${o.drivers.map(d=>`<div class="ln"><span class="num">${d.laps}</span><span><b>${esc(nm(d.driver))}</b><br><span class="mu sm">${d.account?"Has an account":"No account yet"}</span></span><span class="mu sm">${d.last_lap?"Lap "+ago(d.last_lap).toLowerCase():"No laps"}</span></div>`).join("")||`<p class="mu">No drivers yet.</p>`}</div><p class="mu sm">The number is laps saved online.</p>
+  <h2>Space used</h2>${bar("Lap storage",o.lap_bytes,1e8,`${mb(o.lap_bytes)} of 100 MB`)}${bar("Laps",o.laps,800,`${o.laps} of 800`)}${bar("Setups",o.setups,500,`${o.setups} of 500`)}${o.db_bytes?bar("Whole database",o.db_bytes,5e8,`${mb(o.db_bytes)} of 500 MB`):""}<button class="wide" id="orf">Refresh</button>`;
+  back();$("#orf").onclick=draw;
+}
+const OWHERE={app:"The app",ps_account_login:"Signing in",ps_account_new:"Creating an account",ps_account_reset:"Resetting a password",ps_sync_list:"Loading laps",ps_sync_get:"Opening a lap",ps_member_save:"Saving a profile",ps_member_list:"Loading profiles",ps_setup_save:"Saving a setup",ps_setup_list:"Loading setups",ps_setup_get:"Opening a setup",ps_live_team:"Live team",ps_live_get:"Live laps",ps_live_watch:"Watching live",ps_call_send:"Team radio","open data":"Data page","open study":"Study page","open cmp":"Race page"};
 // ---- Target times: how your best compares with race pace in the same class
 const CLS={LMGT3:"LMGT3",LMH:"Hypercar",LMP2elms:"LMP2 (ELMS)",LMP2wec:"LMP2 (WEC)",LMP3:"LMP3",GTE:"GTE",NASCAR:"NASCAR"};
 const RUNGS=[[100,"Alien"],[101,"Competitive"],[103,"Good"],[105,"Midpack"],[106,"Tail-ender"]];
@@ -467,6 +486,7 @@ function meView(){
   M.innerHTML=profile(me)+`<button class="wide" id="ed" style="margin-top:0">Edit profile</button>
   <h2>Look</h2><div class="seg" role="group" aria-label="Look">${["Auto","Light","Dark"].map(x=>`<button data-look="${x.toLowerCase()}" aria-pressed="${x.toLowerCase()===look.now()}">${x}</button>`).join("")}</div><p class="mu sm">Auto follows your phone.</p>
   <h2>Help</h2><details style="margin:0"><summary>How to use Fierro Vector</summary>${HOW}</details>${standalone?"":`<details style="margin:0"><summary>Put it on your Home Screen</summary><p class="mu">${iOS?"In Safari, tap Share, then Add to Home Screen.":"In your browser menu, tap Add to Home screen."}</p>${installEvt?`<button class="p" id="ins">Install</button>`:""}</details>`}
+  <h2>Privacy</h2><p class="legal"><a href="../privacy/">What we store</a> and the <a href="../terms/">terms</a></p>
   <h2>Account</h2>${signed()?acctBox(n):`${DEMO?"":`<div class="fix"><h3>Set up your account</h3><p>Sign in on any phone with your email. No code from your PC, and no more PIN.</p><button class="p" id="mk" style="margin-top:8px">Set up</button></div>`}<div><p><b>${n?"Connected to your PC":"Waiting for your first lap"}</b><br><span class="mu sm">Signed in as ${esc(me)}, the name on your PC</span></p>
   <details style="margin:0"><summary>Change PIN</summary><form id="cp"><label for="c0">Current PIN</label><input id="c0" ${PIN}><label for="c1">New PIN, 4 to 8 numbers</label><input id="c1" ${PIN}><p class="sm bad" id="cpe" role="alert"></p><button class="wide">Change PIN</button></form></details>
   <button id="sw" class="wide">Sign out</button><button id="out" class="wide">Disconnect this phone</button><p class="mu sm">Neither one deletes your account or laps.</p></div>`}`;
@@ -488,8 +508,9 @@ const acctBox=n=>`<p><b>${esc(acct)}</b><br><span class="mu sm">${n?"Connected t
 const agoText=t=>{const m=(Date.now()-new Date(t))/6e4;return m<10?"Active now":m<60?Math.round(m)+" minutes ago":m<1440?(h=>h+(h===1?" hour ago":" hours ago"))(Math.round(m/60)):(d=>d+(d===1?" day ago":" days ago"))(Math.round(m/1440))};
 // The owner's list: who's asking to get in, and who's in. Pick whose laps are theirs, since some people race under another name.
 function paintPeople(){const E=$("#pp");if(!E||!info?.owner)return;const W=info.people.filter(p=>!p.driver),I=info.people.filter(p=>p.driver);
-  E.innerHTML=(W.length?`<div class="fix"><h3>Waiting to get in</h3><p class="mu sm">Emails aren't checked, so only let in people you know.</p>${W.map((p,i)=>{const same=info.free.find(d=>d.toLowerCase()===p.name.toLowerCase());return`<div class="ask" data-id="${esc(p.id)}"><p><b>${esc(p.name)}</b><br><span class="mu sm">${esc(p.email)}</span></p><label for="as${i}">Their laps</label><select id="as${i}">${same?"":`<option value="${esc(p.name)}">No laps yet, start as ${esc(p.name)}</option>`}${info.free.map(d=>`<option value="${esc(d)}"${d===same?" selected":""}>${esc(d)}'s laps</option>`).join("")}</select><div class="btns"><button class="p" data-in>Let in</button><button data-no>Turn away</button></div></div>`}).join("")}</div>`:"")
+  E.innerHTML=`<button class="pace" id="own1" style="margin:8px 0 14px"><span><b>Owner page</b><span class="mu"> sign-ups, laps and problems</span></span><span aria-hidden="true">&#8250;</span></button>`+(W.length?`<div class="fix"><h3>Waiting to get in</h3><p class="mu sm">Emails aren't checked, so only let in people you know.</p>${W.map((p,i)=>{const same=info.free.find(d=>d.toLowerCase()===p.name.toLowerCase());return`<div class="ask" data-id="${esc(p.id)}"><p><b>${esc(p.name)}</b><br><span class="mu sm">${esc(p.email)}</span></p><label for="as${i}">Their laps</label><select id="as${i}">${same?"":`<option value="${esc(p.name)}">No laps yet, start as ${esc(p.name)}</option>`}${info.free.map(d=>`<option value="${esc(d)}"${d===same?" selected":""}>${esc(d)}'s laps</option>`).join("")}</select><div class="btns"><button class="p" data-in>Let in</button><button data-no>Turn away</button></div></div>`}).join("")}</div>`:"")
     +(I.length?`<h3 style="margin-top:18px">People you let in</h3>${I.map(p=>`<div class="rec" data-id="${esc(p.id)}"><span><b>${esc(p.driver)}</b><br><span class="mu sm">${esc(p.email)}</span></span><button data-no aria-label="Remove ${esc(p.driver)}">Remove</button></div>`).join("")}`:"");
+  $("#own1").onclick=()=>{view="owner";draw();scrollTo(0,0)};
   const act=async(b,d)=>{b.disabled=true;const id=b.closest("[data-id]").dataset.id;try{const r=await rpc("ps_account_decide",{p_token:pin,p_id:id,p_driver:d});if(r.status!=="ok"&&r.status!=="gone"){b.disabled=false;return toast(SAY[r.status]||NONET)}toast(d?`${d} is in`:"Removed");await checkIn();await pullPeople();paintPeople()}catch(e){b.disabled=false;toast(NONET)}};
   E.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>act(b,b.closest(".ask").querySelector("select").value));
   E.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure="1";b.textContent="Tap again";return}act(b,null)})}
@@ -660,7 +681,7 @@ async function sync(first){
     $("#sync").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     await pushMe();const pc=await pullPeople();if(!first)checkIn();if(mine0!==code)return false;
     if(!first&&me&&!want&&!making&&!signed()&&accts.includes(me)){want=me;draw();return true} // they made an account on another phone
-    if((changed||pc)&&!first&&!want&&!editing&&!making&&!recov&&!M.contains(document.activeElement)&&(!me||view==="team"||view==="home"||(laps.length&&view!=="me"&&view!=="set"&&!byId(sel.a))))draw();
+    if((changed||pc)&&!first&&!want&&!editing&&!making&&!recov&&!M.contains(document.activeElement)&&(!me||view==="team"||view==="home"||(laps.length&&view!=="me"&&view!=="set"&&view!=="owner"&&!byId(sel.a))))draw();
     (async()=>{const keep=new Set(r.map(l=>l.id+"|"+l.rev));for(const k of await store("getAllKeys")||[])if(!keep.has(k))store("delete",k);for(const l of r)try{await raw(l)}catch(e){break}})();
     return true}
   catch(e){if(mine0!==code)return false;if(e.bad&&signed()){busy=false;await gone();return false}if(e.bad){draw.err="That link didn't work. Get a new one from your PC and try again.";code=null;laps=[];ls.del("code");ls.del("laps");history.replaceState(null,"",location.pathname);draw()}
