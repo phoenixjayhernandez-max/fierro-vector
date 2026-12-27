@@ -86,7 +86,7 @@ async function load(l){
 // Put the lap on an even grid of points so two laps line up by position on track.
 const N=1200;
 function prep(o){
-  const c=o.ch,L=o.meta.track_len||c.d[c.d.length-1],g={L,meta:o.meta,t:[],spd:[],thr:[],brk:[],gear:[],x:[],z:[]};let i=0;const n=c.d.length;
+  const c=o.ch,L=o.meta.track_len||c.d[c.d.length-1],g={L,meta:o.meta,raw:{d:c.d,brk:c.brk},t:[],spd:[],thr:[],brk:[],gear:[],x:[],z:[]};let i=0;const n=c.d.length;
   for(let k=0;k<N;k++){const d=k/N*L;while(i<n-2&&c.d[i+1]<d)i++;
     const f=Math.min(1,Math.max(0,(d-c.d[i])/((c.d[i+1]-c.d[i])||1)));
     for(const m of["t","spd","thr","brk","x","z"])g[m][k]=c[m][i]+(c[m][i+1]-c[m][i])*f;
@@ -107,12 +107,15 @@ function settled(g,m){const w=Math.round(25/g.L*N),c={};for(let i=m-w;i<=m+w;i++
 function facts(g,z){
   const near=Math.max(2,Math.round(25/g.L*N));let mi=z.i;
   for(let i=z.from;i<=z.to;i++)if(g.spd[i]<g.spd[mi])mi=i;
-  // Of the separate presses of the pedal before the slow point, the one that takes off the most speed is the braking point.
-  let st=null,top=0,e0=null,last=0;const done=()=>{if(e0===null)return;const d=g.spd[e0]-g.spd[Math.min(N-1,last+1)];if(d>top){top=d;st=e0}e0=null};
+  // Some drivers press more than once. The braking point is the first press that does real work: at least 40% of the biggest one's slowing.
+  let st=null,e0=null,last=0;const hits=[];const done=()=>{if(e0===null)return;const d=g.spd[e0]-g.spd[Math.min(N-1,last+1)];if(d>0)hits.push([e0,d]);e0=null};
   for(let i=z.from;i<=Math.min(N-1,mi+near);i++)if(g.brk[i]>.1){if(e0===null)e0=i;last=i}else if(e0!==null&&i-last>near)done();done();
+  {const big=Math.max(0,...hits.map(h=>h[1])),h=hits.find(h=>h[1]>=big*.4);if(h)st=h[0]}
   if(st!==null&&st>=mi)st=null;
   let th=null;for(let i=mi;i<=z.to;i++)if(g.thr[i]>.5){th=i;break}
-  const M1=g.L/N;return{mi,min:g.spd[mi],gear:settled(g,mi),brake:st,entry:st===null?null:g.spd[st],dist:st===null?null:Math.max(0,(mi-st)*M1),thr:th,thrDist:th===null?null:(th-mi)*M1,time:g.t[z.to]-g.t[z.from]};
+  const M1=g.L/N; // the grid is about 13 ft a step, so take the exact spot from the lap itself
+  let at=st===null?null:st*M1;if(st!==null&&g.raw){const{d,brk}=g.raw;for(let i=1;i<d.length&&d[i]<=(st+2)*M1;i++)if(d[i]>=(st-2)*M1&&brk[i]>.1&&brk[i-1]<=.1){at=d[i];break}}
+  return{mi,at,min:g.spd[mi],gear:settled(g,mi),brake:st,entry:st===null?null:g.spd[st],dist:st===null?null:Math.max(0,mi*M1-at),thr:th,thrDist:th===null?null:(th-mi)*M1,time:g.t[z.to]-g.t[z.from]};
 }
 
 const best=()=>{const o={};for(const l of laps){const T=o[l.game+"|"+l.track]??={track:l.track,game:l.game,d:{}};const c=T.d[l.driver];if(!c||l.lap_time<c.lap_time)T.d[l.driver]=l}
@@ -532,7 +535,19 @@ function road(g){
 }
 function brakes(g){return g.zones.map((z,j)=>{const f=facts(g,z);let off=f.brake;if(off!==null)for(let i=f.brake,miss=0;i<=Math.min(N-1,f.mi+6)&&miss*g.L/N<25;i++)if(g.brk[i]>.1){off=i;miss=0}else miss++;
   let mx=0;if(off!==null)for(let i=f.brake;i<=off;i++)mx=Math.max(mx,g.brk[i]);return{j,z,f,off,mx}}).filter(b=>b.f.brake!==null&&b.f.dist>12)}
-function cornerSVG(g,R,b,mates){
+// Where the road starts to bend: the first spot after the braking point that points 5 degrees away from the straight.
+function bend(g,R,b){const P=R?R.c:g.x.map((x,i)=>[x,g.z[i]]),w=3,h=i=>{const p=P[Math.max(0,i-w)],q=P[Math.min(N-1,i+w)];return Math.atan2(q[1]-p[1],q[0]-p[0])},h0=h(b.f.brake),off=i=>Math.abs(Math.atan2(Math.sin(h(i)-h0),Math.cos(h(i)-h0)));
+  for(let i=b.f.brake+1;i<b.f.mi-3;i++)if(off(i)>.087&&off(i+2)>.087&&off(i+3)>.087)return(i-b.f.brake)*g.L/N>12?i:null;return null}
+// Every driver's brake pedal over the same stretch of road, one row each, first to brake on top.
+function brakeRows(g,b,D,turn){
+  const m=g.L/N,end=b.f.mi*m,feet=d=>ft(b.f.dist)-Math.sign(d.d)*ft(Math.abs(d.d)),A=D.slice().sort((x,y)=>x.at-y.at),x0=A[0].at-25,x1=Math.max(end,...D.map(d=>d.mi*m))+12,X=d=>(d-x0)/(x1-x0)*360,f1=v=>v.toFixed(1),RH=74,H=A.length*RH+26;let o="";
+  const gap=(x1-x0)*3.28084,step=gap>900?200:gap>350?100:50;
+  for(let q=0;;q+=step){const x=X(end-q*.3048);if(x<12)break;o+=`<line x1="${f1(x)}" x2="${f1(x)}" y1="0" y2="${H-22}" stroke="var(--rule)"/><text x="${f1(Math.min(x,350))}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--soot)">${q}</text>`}
+  A.forEach((d,k)=>{const y=(k+1)*RH-6,h=42,P=[];d.raw.d.forEach((v,i)=>{if(v>=x0&&v<=x1)P.push(f1(X(v))+" "+f1(y-d.raw.brk[i]*h))});if(!P.length)return;const xs=P[0].split(" ")[0],xe=P[P.length-1].split(" ")[0],bx=X(d.at);
+    o+=`<path d="M${xs} ${y}L${P.join("L")}L${xe} ${y}Z" fill="${d.c}" fill-opacity=".22"/><path d="M${P.join("L")}" fill="none" stroke="${d.c}" stroke-width="2" stroke-linejoin="round"/><line x1="${f1(bx)}" x2="${f1(bx)}" y1="${y-h-4}" y2="${y+4}" stroke="${d.c}" stroke-width="3"/><text x="2" y="${y-h-10}" font-size="14" fill="${d.c}">${esc(d.n)}</text><text x="358" y="${y-h-10}" text-anchor="end" font-size="13" fill="var(--soot)">${feet(d)} ft at ${mph(d.v)} mph</text>`});
+  if(turn!==null)A.forEach((_,k)=>{const y=(k+1)*RH-6;o+=`<line x1="${f1(X(turn*m))}" x2="${f1(X(turn*m))}" y1="${y-46}" y2="${y+4}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 4"/>`});
+  return`<svg viewBox="0 0 360 ${H}" role="img" aria-label="${esc(A.map(d=>`${d.n}: brake ${feet(d)} feet before the slowest point`).join(". "))}">${o}</svg>`}
+function cornerSVG(g,R,b,mates,you="You",turn=null){
   const m=g.L/N,a=Math.max(0,b.f.brake-Math.round(55/m)),e=Math.min(N-1,Math.max(b.f.mi+Math.round(60/m),(b.f.thr??b.f.mi)+Math.round(45/m)));
   const i0=Math.max(1,b.f.brake),ang=Math.atan2(g.z[i0+2]-g.z[i0-2],g.x[i0+2]-g.x[i0-2]),r=-Math.PI/2-ang,co=Math.cos(r),si=Math.sin(r),rot=(x,z)=>[x*co-z*si,x*si+z*co];
   const side=(i,k)=>rot(R.c[i][0]+R.o[i][0]*R.hw[i]*k,R.c[i][1]+R.o[i][1]*R.hw[i]*k),L=[],Q=[],car=[];
@@ -544,7 +559,8 @@ function cornerSVG(g,R,b,mates){
   for(let i=a;i<e;i++){const u=T(car[i-a]),v=T(car[i-a+1]),c=g.brk[i]>.1?"var(--rd)":g.thr[i]>.5?"var(--gr)":"var(--ink)";o+=`<line x1="${f1(u[0])}" y1="${f1(u[1])}" x2="${f1(v[0])}" y2="${f1(v[1])}" stroke="${c}" stroke-width="${g.brk[i]>.1?3+2*g.brk[i]:2.5}" stroke-linecap="round"/>`}
   for(const t of mates)if(t.i>a&&t.i<e)o+=across(t.i,t.c,3,1.12);
   o+=across(b.f.brake,"var(--rd)",4,1.12);
-  const marks=[[b.f.brake,"Brake","var(--rd)",`${mph(b.f.entry)} mph`],[b.f.mi,`${mph(b.f.min)} mph`,"var(--ink)",`${ord(b.f.gear)} gear`]];
+  if(turn!==null&&turn>a)o+=across(turn,"var(--ink)",1.5,1.12,"3 4");
+  const marks=[[b.f.brake,mates.length?esc(you):"Brake","var(--rd)",`${mph(b.f.entry)} mph`],...mates.filter(t=>t.i>a&&t.i<e).map(t=>[t.i,esc(t.n),t.c,`${mph(t.v)} mph`]),[b.f.mi,`${mph(b.f.min)} mph`,"var(--ink)",`${ord(b.f.gear)} gear`]];
   if(b.f.thr!==null&&b.f.thr<=e&&b.f.thrDist>18)marks.push([b.f.thr,"Gas","var(--gr)",""]);
   const pm=T(rot(g.x[b.f.mi],g.z[b.f.mi]));o+=`<circle cx="${f1(pm[0])}" cy="${f1(pm[1])}" r="6" fill="var(--tag)" stroke="var(--ink)" stroke-width="2"/>`;
   // Labels sit beside the road, on whichever side has clear space.
@@ -560,9 +576,14 @@ function cornerSVG(g,R,b,mates){
 // The road up close at one corner, with friends' brake points if they've driven here.
 async function closeUp(g,b,z,l){
   const id=run,j=zi,mates=[];let R=road(g);for(const r of onTrack()){if(R)break;try{R=road(await load(r))}catch(e){}}
-  const T=best().find(t=>t.game+"|"+t.track===sel.track);for(const r of T?T.rows.filter(r=>r.driver!==l.driver):[])try{const f=facts(await load(r),z);if(f.brake!==null)mates.push({i:f.brake,c:col(r.driver),n:nm(r.driver),d:(f.brake-b.f.brake)*g.L/N})}catch(e){}
-  if(id!==run||zi!==j||!$("#cs"))return;if(R)$("#cs").innerHTML=cornerSVG(g,R,b,mates);
-  $("#mt").innerHTML=mates.map(x=>`<p class="sm mate"><i style="background:${x.c}"></i><span>${esc(x.n)} brakes ${Math.abs(x.d)<5?"at about the same spot":ft(Math.abs(x.d))+" ft "+(x.d>0?"later":"earlier")}</span></p>`).join("")}
+  const T=best().find(t=>t.game+"|"+t.track===sel.track),press=(h,f)=>{let v=0;const{d,brk}=h.raw,e=f.mi*h.L/N;for(let i=0;i<d.length&&d[i]<=e;i++)if(d[i]>=f.at)v=Math.max(v,brk[i]);return v},
+  one=(r,h,f,c)=>({i:f.brake,at:f.at,mi:f.mi,v:f.entry,raw:h.raw,top:press(h,f),c,n:r.driver===me?"You":nm(r.driver),d:Math.abs(f.at-b.f.at)<1.5?0:f.at-b.f.at,car:brand(r.car)}),M0=one(l,g,b.f,"var(--rd)");
+  for(const r of T?T.rows.filter(r=>r.driver!==l.driver):[])try{const h=await load(r),f=facts(h,z);if(f.brake!==null)mates.push(one(r,h,f,col(r.driver)))}catch(e){}
+  if(id!==run||zi!==j||!$("#cs"))return;const turn=bend(g,R,b),self=l.driver===me;if(R)$("#cs").innerHTML=cornerSVG(g,R,b,mates,M0.n,turn);if(!mates.length)return;
+  // One plain sentence per friend: how far apart, in something you can picture, and what their pedal does differently.
+  const say=x=>{const D=Math.abs(x.d),u=x.n==="You",n=Math.round(D/4.6),p=x.top-M0.top,w=u?"You brake":esc(x.n)+" brakes";
+    return`<p class="mate"><i style="background:${x.c}"></i><span>${!D?`${w} at about the same spot.`:`${w} <b>${ft(D)} ft ${x.d>0?"later":"earlier"}</b>${n>1?`, about ${n} car lengths`:""}.`}${Math.abs(p)>.1?` ${u?"You press":esc(x.n)+" presses"} the pedal to ${Math.round(x.top*100)}%, ${self?"you":esc(M0.n)} to ${Math.round(M0.top*100)}%.`:""}${x.car!==brand(l.car)?` <span class="mu">Different car: ${esc(x.car)}.</span>`:""}</span></p>`};
+  $("#mt").innerHTML=`<h3>Braking side by side</h3>${mates.map(say).join("")}${brakeRows(g,b,[M0,...mates],turn)}<p class="mu sm">Taller means a harder press. Feet count down to ${self?"your":esc(M0.n)+"'s"} slowest point.${turn!==null?" The dashed line is where the turn starts.":""}</p>`}
 let mode="guide";
 function swipe(el,next,prev){let x=null,y=0;el.addEventListener("touchstart",e=>{x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});el.addEventListener("touchend",e=>{if(x===null)return;const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;x=null;if(Math.abs(dx)>50&&Math.abs(dx)>2*Math.abs(dy))dx<0?next():prev()},{passive:true})}
 function studyView(g){
