@@ -2,7 +2,7 @@
 // Fierro Vector on the phone. Shows one driver what to work on, from the laps and practice summary their PC uploads.
 // Friends who share the same space show up in Team.
 const API="https://ktoacsbiefncbytfxdde.supabase.co/rest/v1/rpc/",KEY="sb_publishable_hW2_xFZ_prAl5tzpxHLrPA_G0r7ajvy";
-const VERSION="V41";
+const VERSION="V42";
 const $=q=>document.querySelector(q),M=$("#m");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 // The demo (demo/) keeps everything in memory, so it can never touch a real sign-in on the same phone.
@@ -43,7 +43,7 @@ async function saveMe(ch){people[me]=clean({...mine(),...ch});ls.set("people",JS
 async function pushMe(){if(!me||ls.get("dirty")!=="1")return true;const b=JSON.stringify(mine());try{const r=await rpc("ps_member_save",{p_code:code,p_driver:me,p_pin:pin,p_data:mine()});if(r.status!=="ok")return"pin";if(JSON.stringify(mine())===b)ls.del("dirty");return true}catch(e){return false}}
 const savedMsg=r=>r===true?"Saved":r==="pin"?"Saved on this phone only. Sign out and back in to sync it.":"Saved on this phone. It syncs once you have signal.";
 const face=(d,z)=>{const p=people[d]||{};return p.photo?`<img class="face" src="${p.photo}" alt="" style="width:${z}px;height:${z}px">`:`<span class="face" style="width:${z}px;height:${z}px">${brandOf(d,z<50?8:6)}</span>`};
-async function pullPeople(){try{const r=await rpc("ps_member_list",{p_code:code}),o={};for(const m of r)o[m.driver]=clean(m.data);accts=r.filter(m=>m.account).map(m=>m.driver);ls.set("accts",JSON.stringify(accts));if(me&&ls.get("dirty")==="1"&&people[me])o[me]=people[me];const ch=JSON.stringify(o)!==JSON.stringify(people);people=o;ls.set("people",JSON.stringify(o));return ch}catch(e){return false}}
+async function pullPeople(){try{const r=await rpc("ps_member_list",{p_code:code}),o={};for(const m of r){o[m.driver]=clean(m.data);if(m.keeps?.length)o[m.driver].keeps=m.keeps}accts=r.filter(m=>m.account).map(m=>m.driver);ls.set("accts",JSON.stringify(accts));if(me&&ls.get("dirty")==="1"&&people[me])o[me]=people[me];const ch=JSON.stringify(o)!==JSON.stringify(people);people=o;ls.set("people",JSON.stringify(o));return ch}catch(e){return false}}
 let tt;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2600)}
 
 const fmt=t=>{const ms=Math.round(t*1000),m=Math.floor(ms/60000);return m+":"+((ms%60000)/1000).toFixed(3).padStart(6,"0")};
@@ -67,7 +67,7 @@ async function rpc(fn,body){if(DEMO)return DEMO.rpc(fn,body);
 const idb=DEMO?Promise.resolve(null):new Promise(res=>{try{const r=indexedDB.open("fierro-vector",1);r.onupgradeneeded=()=>r.result.createObjectStore("laps");r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 const store=async(op,...a)=>{const d=await idb;if(!d)return;return new Promise(res=>{try{const r=d.transaction("laps",op==="get"||op==="getAllKeys"?"readonly":"readwrite").objectStore("laps")[op](...a);r.onsuccess=()=>res(r.result);r.onerror=()=>res()}catch(e){res()}})};
 const cache=new Map();
-async function raw(l){const k=l.id+"|"+l.rev;let b=await store("get",k);if(!b){b=await rpc("ps_sync_get",{p_code:code,p_id:l.id});if(!b)throw new Error("gone");await store("put",b,k)}return b}
+async function raw(l){if(l.locked)throw new Error("locked");const k=l.id+"|"+l.rev;let b=await store("get",k);if(!b){b=await rpc("ps_sync_get",{p_code:code,p_id:l.id});if(!b)throw new Error("gone");await store("put",b,k)}return b}
 const lasts={},told={};
 // Corner names come from the PC when it knows this track, so T5 is T5 on every screen. Otherwise corners count up.
 function names(g,track=sel.track){const C=told[track];if(!C)return{full:g.zones.map((z,j)=>"Corner "+(j+1)),short:g.zones.map((z,j)=>j+1)};
@@ -79,7 +79,7 @@ function names(g,track=sel.track){const C=told[track];if(!C)return{full:g.zones.
 const mineOn=t=>best().find(T=>T.game+"|"+T.track===t)?.d[me];
 async function practice(t){const l=mineOn(t);if(!l)return null;const g=await load(l),p=g.meta.practice;if(!p||!Array.isArray(p.corners))return null;told[t]=p.corners;
   if(p.last?.ch?.d?.length>50&&lasts[t]?.of!==l.id+l.rev)lasts[t]={...l,id:"last:"+l.id,of:l.id+l.rev,lap_time:p.last.lap_time,last:1};return p}
-async function load(l){
+async function load(l){if(l.locked)throw new Error("locked");
   if(l.last){const k=l.id+"|"+l.rev;if(!cache.has(k)){const g=await load(laps.find(x=>"last:"+x.id===l.id)),p=g.meta.practice.last;cache.set(k,prep({meta:{...g.meta,practice:null,lap_time:p.lap_time},ch:p.ch}))}return cache.get(k)}
   const k=l.id+"|"+l.rev;if(cache.has(k))return cache.get(k);
   const b=await raw(l),u=Uint8Array.from(atob(b.replace(/\s/g,"")),c=>c.charCodeAt(0));
@@ -123,10 +123,10 @@ function facts(g,z){
 
 const best=()=>{const o={};for(const l of laps){const T=o[l.game+"|"+l.track]??={track:l.track,game:l.game,d:{}};const c=T.d[l.driver];if(!c||l.lap_time<c.lap_time)T.d[l.driver]=l}
   return Object.values(o).map(T=>({...T,rows:Object.values(T.d).sort((a,b)=>a.lap_time-b.lap_time)}))};
-const key=l=>l.game+"|"+l.track,byId=i=>laps.find(l=>l.id===i)||Object.values(lasts).find(l=>l.id===i),onTrack=()=>laps.concat(lasts[sel.track]||[]).filter(l=>key(l)===sel.track).sort((a,b)=>a.lap_time-b.lap_time);
+const key=l=>l.game+"|"+l.track,byId=i=>laps.find(l=>l.id===i)||Object.values(lasts).find(l=>l.id===i),open1=()=>laps.filter(l=>!l.locked),onTrack=()=>open1().concat(lasts[sel.track]||[]).filter(l=>key(l)===sel.track).sort((a,b)=>a.lap_time-b.lap_time);
 const friends=()=>[...new Set(laps.map(l=>l.driver).concat(Object.keys(people)))].filter(d=>d!==me).sort();
 function fix(){ // keep the picks valid: race your last clean lap against your best, or your best against the fastest friend's
-  if(!laps.length)return;if(!laps.some(l=>key(l)===sel.track))sel.track=key(laps.filter(l=>l.driver===me).pop()||laps[laps.length-1]);
+  if(!open1().length)return;if(!open1().some(l=>key(l)===sel.track))sel.track=key(laps.filter(l=>l.driver===me).pop()||open1().pop());
   const on=onTrack(),my=mineOn(sel.track),z=lasts[sel.track];
   if(!on.some(l=>l.id===sel.a))sel.a=(z||my||on[0]).id;
   if(!on.some(l=>l.id===sel.s))sel.s=(my||on[0]).id;
@@ -134,7 +134,7 @@ function fix(){ // keep the picks valid: race your last clean lap against your b
   if(!on.some(l=>l.id===sel.b)||sel.b===sel.a)sel.b=(sel.a===z?.id&&my||on.find(l=>l.id!==sel.a&&l.driver!==byId(sel.a).driver)||on.find(l=>l.id!==sel.a)||{id:""}).id;
 }
 const lapName=l=>`${l.driver===me?l.last?"Your last lap":"Your best":nm(l.driver)}, ${fmt(l.lap_time)}, ${car(l.car)}`;
-const pickTrack=()=>`<div><select id="st" aria-label="Track">${best().map(T=>{const k=T.game+"|"+T.track;return`<option value="${esc(k)}"${k===sel.track?" selected":""}>${esc(shortTrack(T.track))}</option>`}).join("")}</select></div>`;
+const pickTrack=()=>`<div><select id="st" aria-label="Track">${best().filter(T=>T.rows.some(l=>!l.locked)).map(T=>{const k=T.game+"|"+T.track;return`<option value="${esc(k)}"${k===sel.track?" selected":""}>${esc(shortTrack(T.track))}</option>`}).join("")}</select></div>`;
 const pickLap=(id,lab,w,brief)=>`<div><label for="${id}">${lab}</label><select id="${id}" data-w="${w}">${onTrack().map(l=>`<option value="${esc(l.id)}"${l.id===sel[w]?" selected":""}>${esc(brief?`${l.driver===me?l.last?"Last":"Best":nm(l.driver)} ${fmt(l.lap_time)}`:lapName(l))}</option>`).join("")}</select></div>`;
 
 function mapSVG(g,o={}){
@@ -159,7 +159,7 @@ function chart(title,series,h,unit){
 function scrub(say,on){stopRace();const r=$("#sc");if(!r)return;scrub.on=on;const go=()=>{const i=+r.value,p=mapSVG.P(i),d=$("#dot");d.setAttribute("transform",`translate(${p[0]} ${p[1]})`);d.setAttribute("visibility","visible");scrub.on?.(i);document.querySelectorAll(".cur").forEach(c=>{c.setAttribute("x1",i/N*600);c.setAttribute("x2",i/N*600)});$("#rd").textContent=say(i)};r.oninput=go;go();document.querySelectorAll("svg.ch").forEach(c=>{const mv=e=>{const b=c.getBoundingClientRect();r.value=Math.max(0,Math.min(N-1,Math.round((e.clientX-b.left)/b.width*N)));go()};c.onpointerdown=e=>{mv(e);c.onpointermove=mv};c.onpointerup=c.onpointercancel=()=>{c.onpointermove=null}})}
 
 async function draw(){
-  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want||!!recov||making||!!waiting;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="owner"?"me":view==="set"?su.from:view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
+  const id=++run;stopRace();$("#nav").hidden=!code||!me||!!want||!!recov||making||!!waiting;document.querySelectorAll("nav button").forEach(b=>b.dataset.v===(view==="owner"||view==="priv"?"me":view==="set"?su.from:view==="own"||view==="radio"?"team":view)?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current"));
   if(recov)return showRecovery();
   if(!code)return screen==="forgot"?askForgot():screen==="new"?askNew(""):askCode();
   if(waiting)return waitView();
@@ -173,9 +173,11 @@ async function draw(){
   if(view==="radio")return radioView();
   if(view==="set")return setupsView();
   if(view==="owner")return ownerView();
+  if(view==="priv")return privacyView();
   if(!laps.length)return firstLap();
   if(view==="home")return home(id);
-  try{await practice(sel.track||key(laps.filter(l=>l.driver===me).pop()||laps[0]))}catch(e){}if(id!==run)return;
+  if(!open1().length)return firstLap();
+  try{await practice(sel.track||key(laps.filter(l=>l.driver===me).pop()||open1()[0]))}catch(e){}if(id!==run)return;
   fix();
   if(view==="own"){M.innerHTML=`<div class="field">${pickTrack()}<div class="sk" style="height:300px;margin-top:14px"></div></div>`;try{const o=await holders(sel.track);if(id===run)ownView(o)}catch(e){if(id===run)noLoad()}return}
   M.innerHTML=`<div class="field"><div class="sk" style="height:52px"></div><div class="sk" style="height:300px;margin-top:14px"></div></div>`;
@@ -305,7 +307,7 @@ async function ownerView(){
   back();$("#orf").onclick=draw;
   document.querySelectorAll("[data-oa]").forEach(b=>b.onclick=async()=>{const a=b.dataset.oa;if(a==="close"&&!twice(b,"Tap again to close it"))return;b.disabled=true;try{await rpc("ps_owner_act",{p_token:pin,p_act:a,p_id:a==="done"?b.closest("[data-rp]").dataset.rp:b.closest("[data-ab]").dataset.ab});await checkIn();draw();toast({done:"Marked as handled",close:"Account closed",reopen:"Account reopened"}[a])}catch(e){b.disabled=false;toast(NONET)}});
 }
-const OWHERE={app:"The app",ps_account_login:"Signing in",ps_account_new:"Creating an account",ps_account_reset:"Resetting a password",ps_sync_list:"Loading laps",ps_sync_get:"Opening a lap",ps_member_save:"Saving a profile",ps_member_list:"Loading profiles",ps_setup_save:"Saving a setup",ps_setup_list:"Loading setups",ps_setup_get:"Opening a setup",ps_live_team:"Live team",ps_live_get:"Live laps",ps_live_watch:"Watching live",ps_call_send:"Team radio",ps_space_invite:"Making an invite",ps_space_join:"Joining a space",ps_space_leave:"Leaving a space",ps_space_remove:"Removing someone",ps_block:"Blocking",ps_report:"Sending a report","open data":"Data page","open study":"Study page","open cmp":"Race page"};
+const OWHERE={app:"The app",ps_account_login:"Signing in",ps_account_new:"Creating an account",ps_account_reset:"Resetting a password",ps_sync_list:"Loading laps",ps_sync_get:"Opening a lap",ps_member_save:"Saving a profile",ps_member_list:"Loading profiles",ps_setup_save:"Saving a setup",ps_setup_list:"Loading setups",ps_setup_get:"Opening a setup",ps_live_team:"Live team",ps_live_get:"Live laps",ps_live_watch:"Watching live",ps_call_send:"Team radio",ps_privacy:"Saving privacy choices",ps_my_data:"Getting a copy of your data",ps_space_invite:"Making an invite",ps_space_join:"Joining a space",ps_space_leave:"Leaving a space",ps_space_remove:"Removing someone",ps_block:"Blocking",ps_report:"Sending a report","open data":"Data page","open study":"Study page","open cmp":"Race page"};
 // ---- Target times: how your best compares with race pace in the same class
 const CLS={LMGT3:"LMGT3",LMH:"Hypercar",LMP2elms:"LMP2 (ELMS)",LMP2wec:"LMP2 (WEC)",LMP3:"LMP3",GTE:"GTE",NASCAR:"NASCAR"};
 const RUNGS=[[100,"Alien"],[101,"Competitive"],[103,"Good"],[105,"Midpack"],[106,"Tail-ender"]];
@@ -425,7 +427,7 @@ function team(){
   $("#sus2").onclick=()=>openSetups("team");
   seen=laps.map(l=>l.id+"|"+l.rev);ls.set("seen",JSON.stringify(seen));
   const open=(t,c=null)=>{sel={track:t,a:"",b:"",s:""};pickC=c;zi=0;q=round=null;view="own";draw();scrollTo(0,0)};
-  document.querySelectorAll(".trk").forEach(b=>b.onclick=()=>open(b.dataset.t));
+  document.querySelectorAll(".trk").forEach(b=>b.onclick=()=>list.find(T=>T.game+"|"+T.track===b.dataset.t).rows.some(l=>!l.locked)?open(b.dataset.t):toast("These lap details are private"));
   (async()=>{let top=null,have=0,all=0;
     for(const[n,T]of list.entries()){let o;try{o=await holders(T.game+"|"+T.track)}catch(e){continue}
       if(id!==run||view!=="team")return;const box=$(`.shape[data-n="${n}"]`);if(box)box.innerHTML=mapSVG(o.g,{bare:true,w:26,pad:20});
@@ -472,10 +474,10 @@ function profile(d){
   const h2h=self?[]:S.on.filter(t=>t.d[me]),won=h2h.filter(t=>t.d[me].lap_time<t.d[d].lap_time).length;
   (async()=>{await null;let h=0,a=0;for(const t of S.on)if(t.rows.length>1)try{const o=await holders(t.game+"|"+t.track);h+=o.n(d);a+=o.C.length}catch(e){}const e=$("#hc");if(e&&id===run)e.textContent=a?`${h} of ${a}`:"0"})();
   return`<div class="field"><div class="hero">${face(d,104)}<div><h2>${esc(nm(d))}${p.num?` ${esc(p.num)}`:""}</h2>${p.car?`<p style="margin:4px 0 0">${esc(p.car)}</p>`:""}${p.wheel?`<p class="sm" style="margin:0">${esc(p.wheel)}</p>`:""}</div></div>
-  <div class="nums">${friends().length?`<div><b id="hc">...</b><span>corners held</span></div><div><b>${S.first} of ${S.shared}</b><span>fastest laps</span></div>`:`<div><b>${S.on.length}</b><span>${S.on.length===1?"track":"tracks"}</span></div><div><b>${S.quiz.length?Math.max(...S.quiz)+" of 10":"None"}</b><span>best quiz</span></div>`}<div>${self||S.set?`<b>${S.set?S.goals+" of "+S.set:"None"}</b><span>${S.set?"goals beaten":"goals set"}</span>`:`<b>${S.quiz.length?Math.max(...S.quiz):0}</b><span>best quiz of 10</span>`}</div></div></div>
+  <div class="nums">${friends().length?`<div>${keptBy(d,"detail")?"<b>Private</b>":`<b id="hc">...</b>`}<span>corners held</span></div><div><b>${keptBy(d,"laps")?"Private":`${S.first} of ${S.shared}`}</b><span>fastest laps</span></div>`:`<div><b>${S.on.length}</b><span>${S.on.length===1?"track":"tracks"}</span></div><div><b>${S.quiz.length?Math.max(...S.quiz)+" of 10":"None"}</b><span>best quiz</span></div>`}<div>${self||S.set?`<b>${S.set?S.goals+" of "+S.set:"None"}</b><span>${S.set?"goals beaten":"goals set"}</span>`:`<b>${keptBy(d,"notes")?"Private":S.quiz.length?Math.max(...S.quiz):0}</b><span>best quiz of 10</span>`}</div></div></div>
   ${p.focus?`<p style="margin-top:16px"><b>Working on:</b> ${esc(p.focus)}</p>`:""}
-  ${!self&&h2h.length?`<h2>You vs ${esc(nm(d))}</h2><p class="mu">You're quicker at ${won} of ${h2h.length} shared ${h2h.length===1?"track":"tracks"}</p>${h2h.map(t=>{const g=t.d[me].lap_time-t.d[d].lap_time;return`<button class="rec" data-c="${esc(t.game+"|"+t.track)}"><span>${esc(shortTrack(t.track))}</span><span class="num ${g<0?"good":"bad"}">${g<0?"-":"+"}${Math.abs(g).toFixed(3)}</span></button>`}).join("")}`:""}
-  <h2>${self?"Your":"Personal"} bests</h2>${S.on.length?S.on.map(t=>{const l=t.d[d],g=l.lap_time-t.rows[0].lap_time;return`<button class="rec" data-l="${esc(l.id)}"><span><b>${esc(shortTrack(t.track))}</b><br><span class="mu sm">${esc(brand(l.car))}${p.quiz?.[t.game+"|"+t.track]!=null?`, quiz ${p.quiz[t.game+"|"+t.track]} of 10`:""}</span></span><span class="num">${fmt(l.lap_time)}<br><span class="mu sm">${g?"+"+g.toFixed(3):t.rows.length>1?"fastest":""}</span></span></button>`}).join(""):`<p class="mu">${self?`Set your name to "${esc(me)}" in Fierro Vector on your PC, then drive a clean lap.`:"No laps uploaded yet."}</p>`}`;
+  ${!self&&h2h.length?`<h2>You vs ${esc(nm(d))}</h2><p class="mu">You're quicker at ${won} of ${h2h.length} shared ${h2h.length===1?"track":"tracks"}</p>${h2h.map(t=>{const g=t.d[me].lap_time-t.d[d].lap_time;const x=t.d[d].locked?"div":"button";return`<${x} class="rec"${x==="div"?"":` data-c="${esc(t.game+"|"+t.track)}"`}><span>${esc(shortTrack(t.track))}</span><span class="num ${g<0?"good":"bad"}">${g<0?"-":"+"}${Math.abs(g).toFixed(3)}</span></${x}>`}).join("")}`:""}
+  <h2>${self?"Your":"Personal"} bests</h2>${S.on.length?S.on.map(t=>{const l=t.d[d],g=l.lap_time-t.rows[0].lap_time;const x=l.locked?"div":"button";return`<${x} class="rec"${x==="div"?"":` data-l="${esc(l.id)}"`}><span><b>${esc(shortTrack(t.track))}</b><br><span class="mu sm">${esc(brand(l.car))}${p.quiz?.[t.game+"|"+t.track]!=null?`, quiz ${p.quiz[t.game+"|"+t.track]} of 10`:""}</span></span><span class="num">${fmt(l.lap_time)}<br><span class="mu sm">${g?"+"+g.toFixed(3):t.rows.length>1?"fastest":""}</span></span></${x}>`}).join("")+(keptBy(d,"detail")?`<p class="mu sm">${esc(nm(d))} keeps lap details private, so you can see the times but not open the laps.</p>`:""):`<p class="mu">${self?`Set your name to "${esc(me)}" in Fierro Vector on your PC, then drive a clean lap.`:keptBy(d,"laps")?`${esc(nm(d))} keeps their laps private.`:"No laps uploaded yet."}</p>`}`;
 }
 function bindProfile(){
   document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{const l=byId(b.dataset.l);sel={track:key(l),a:l.id,f:l.id,b:"",s:""};zi=0;q=round=null;view="data";draw();scrollTo(0,0)});
@@ -488,11 +490,11 @@ function meView(){
   M.innerHTML=profile(me)+`<button class="wide" id="ed" style="margin-top:0">Edit profile</button>
   <h2>Look</h2><div class="seg" role="group" aria-label="Look">${["Auto","Light","Dark"].map(x=>`<button data-look="${x.toLowerCase()}" aria-pressed="${x.toLowerCase()===look.now()}">${x}</button>`).join("")}</div><p class="mu sm">Auto follows your phone.</p>
   <h2>Help</h2><details style="margin:0"><summary>How to use Fierro Vector</summary>${HOW}</details>${standalone?"":`<details style="margin:0"><summary>Put it on your Home Screen</summary><p class="mu">${iOS?"In Safari, tap Share, then Add to Home Screen.":"In your browser menu, tap Add to Home screen."}</p>${installEvt?`<button class="p" id="ins">Install</button>`:""}</details>`}
-  <h2>Privacy</h2><p class="legal"><a href="../privacy/">What we store</a> and the <a href="../terms/">terms</a></p>
+  <h2>Privacy</h2><button class="pace" id="pvo" style="margin:0"><span><b>What people can see</b><br><span class="mu sm">Sharing, and a copy of your data</span></span><span aria-hidden="true">&#8250;</span></button>
   <h2>Account</h2>${signed()?acctBox(n):`${DEMO?"":`<div class="fix"><h3>Set up your account</h3><p>Sign in on any phone with your email. No code from your PC, and no more PIN.</p><button class="p" id="mk" style="margin-top:8px">Set up</button></div>`}<div><p><b>${n?"Connected to your PC":"Waiting for your first lap"}</b><br><span class="mu sm">Signed in as ${esc(me)}, the name on your PC</span></p>
   <details style="margin:0"><summary>Change PIN</summary><form id="cp"><label for="c0">Current PIN</label><input id="c0" ${PIN}><label for="c1">New PIN, 4 to 8 numbers</label><input id="c1" ${PIN}><p class="sm bad" id="cpe" role="alert"></p><button class="wide">Change PIN</button></form></details>
   <button id="sw" class="wide">Sign out</button><button id="out" class="wide">Disconnect this phone</button><p class="mu sm">Neither one deletes your account or laps.</p></div>`}`;
-  bindProfile();document.querySelectorAll("[data-look]").forEach(b=>b.onclick=()=>{look.set(b.dataset.look);document.querySelectorAll("[data-look]").forEach(x=>x.setAttribute("aria-pressed",x===b))});$("#ed").onclick=()=>{editing=true;draw();scrollTo(0,0)};
+  bindProfile();document.querySelectorAll("[data-look]").forEach(b=>b.onclick=()=>{look.set(b.dataset.look);document.querySelectorAll("[data-look]").forEach(x=>x.setAttribute("aria-pressed",x===b))});$("#ed").onclick=()=>{editing=true;draw();scrollTo(0,0)};$("#pvo").onclick=()=>{view="priv";draw();scrollTo(0,0)};
   const unsent=async b=>{const r=await pushMe();if(r===true||b.dataset.sure)return false;b.dataset.sure="1";b.textContent="Changes not synced yet. Tap again to lose them";return true};
   if($("#ins"))$("#ins").onclick=async()=>{const e=installEvt;installEvt=null;e.prompt();await e.userChoice;draw()};
   if(signed())return bindAcct(unsent);if($("#mk"))$("#mk").onclick=()=>{making=true;draw();scrollTo(0,0)};
@@ -682,8 +684,8 @@ async function sync(first){
     $("#sync").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
     await pushMe();const pc=await pullPeople();if(!first)checkIn();if(mine0!==code)return false;
     if(!first&&me&&!want&&!making&&!signed()&&accts.includes(me)){want=me;draw();return true} // they made an account on another phone
-    if((changed||pc)&&!first&&!want&&!editing&&!making&&!recov&&!M.contains(document.activeElement)&&(!me||view==="team"||view==="home"||(laps.length&&view!=="me"&&view!=="set"&&view!=="owner"&&!byId(sel.a))))draw();
-    (async()=>{const keep=new Set(r.map(l=>l.id+"|"+l.rev));for(const k of await store("getAllKeys")||[])if(!keep.has(k))store("delete",k);for(const l of r)try{await raw(l)}catch(e){break}})();
+    if((changed||pc)&&!first&&!want&&!editing&&!making&&!recov&&!M.contains(document.activeElement)&&(!me||view==="team"||view==="home"||(laps.length&&view!=="me"&&view!=="set"&&view!=="owner"&&view!=="priv"&&!byId(sel.a))))draw();
+    (async()=>{const keep=new Set(r.filter(l=>!l.locked).map(l=>l.id+"|"+l.rev));for(const k of cache.keys())if(!k.startsWith("last:")&&!keep.has(k))cache.delete(k);for(const k of await store("getAllKeys")||[])if(!keep.has(k))store("delete",k);for(const l of r)if(!l.locked)try{await raw(l)}catch(e){break}})();
     return true}
   catch(e){if(mine0!==code)return false;if(e.bad&&signed()){busy=false;await gone();return false}if(e.bad){draw.err="That link didn't work. Get a new one from your PC and try again.";code=null;laps=[];ls.del("code");ls.del("laps");history.replaceState(null,"",location.pathname);draw()}
     else{$("#sync").textContent=navigator.onLine?"Unable to connect":"Offline, saved laps";if(first&&!ls.get("code")){code=null;draw.err="Unable to connect. Check your signal and try again.";draw()}}return false}
@@ -712,7 +714,7 @@ function radioView(){
   <form id="rq"><label class="vh" for="rx">Say something else</label><div class="row"><input id="rx" maxlength="80" autocomplete="off" enterkeyhint="send" required placeholder="Say something else"><button class="p">Send</button></div></form><p class="mu sm" id="ri"></p><div id="rl" role="log" aria-label="Calls sent"></div><canvas id="rc" height="70" role="img" aria-label="Gas and brake over the last 12 seconds"></canvas><div class="facts" id="rf"></div><div id="rh"></div>`;
   $("#rb").onclick=()=>{rd=null;view="team";draw();scrollTo(0,0)};
   M.querySelectorAll("[data-call]").forEach(b=>b.onclick=()=>say(b.dataset.call));$("#rq").onsubmit=e=>{e.preventDefault();const x=$("#rx"),v=x.value.trim();if(v)say(v).then(ok=>{if(ok)x.value=""})};
-  const T=best().find(t=>t.game+"|"+t.track===R.k),l=T?.d[R.who]||T?.rows[0];R.has=!!l;if(l)load(l).then(g=>{if(rd!==R||view!=="radio"||!$("#rm"))return;R.g=g;R.best=T.d[R.who]?.lap_time;$("#rm").innerHTML=mapSVG(g,{c1:"var(--acc)"})}).catch(()=>{});
+  const T=best().find(t=>t.game+"|"+t.track===R.k),l=T&&[T.d[R.who],...T.rows].find(x=>x&&!x.locked);R.has=!!l;if(l)load(l).then(g=>{if(rd!==R||view!=="radio"||!$("#rm"))return;R.g=g;R.best=T.d[R.who]?.lap_time;$("#rm").innerHTML=mapSVG(g,{c1:"var(--acc)"})}).catch(()=>{});
   clearTimeout(R.t);R.id=(R.id||0)+1;watch(R,R.id)}
 async function say(text){const R=rd;if(!R)return false;const now=Date.now();if(text===R.lastSay&&now-R.sentAt<1500)return false;R.sentAt=now;R.lastSay=text; // a double tap sends once
 
