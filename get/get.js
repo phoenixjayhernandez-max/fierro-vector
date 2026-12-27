@@ -5,7 +5,7 @@
   const lb=$("#look"),isD=()=>look.apply(look.now()),ll=()=>lb.textContent=isD()?"Light":"Dark";if(lb){lb.onclick=()=>{look.set(isD()?"light":"dark");ll()};ll()}
   const win=/Windows/.test(navigator.userAgent),page=(h,p,rest="")=>{say.innerHTML=`<h1>${h}</h1><p>${p}</p>${rest}`};
   const key=()=>{try{const k=localStorage.getItem("fv-pin")||"";return k.startsWith("fvs_")?k:""}catch(e){return""}};
-  const open=async full=>{const r=await fetch("https://lpedwlvhaqjpeimgpbzx.supabase.co/rest/v1/rpc/ps_account_download",{method:"POST",headers:{"Content-Type":"application/json",apikey:"sb_publishable_jrEOVDLKlOaqmJ_Kut4SSQ_iNoaDcuz"},body:JSON.stringify({p_token:key(),p_full:full})}),j=await r.json().catch(()=>({}));
+  const open=async full=>{const r=await fetch("https://ktoacsbiefncbytfxdde.supabase.co/rest/v1/rpc/ps_account_download",{method:"POST",headers:{"Content-Type":"application/json",apikey:"sb_publishable_hW2_xFZ_prAl5tzpxHLrPA_G0r7ajvy"},body:JSON.stringify({p_token:key(),p_full:full})}),j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.message||"server");return j};
   const demo='<a class="link un" href="../app/demo/">Try the demo</a>';
   function signIn(){$("#more").hidden=true;page("Sign in to download","Fierro Vector is in private testing, so you need an account that’s been let in.",`<div class="acts"><button class="btn" id="si">Sign in or create an account</button>${demo}</div>`);

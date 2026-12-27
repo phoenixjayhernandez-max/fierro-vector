@@ -1,7 +1,7 @@
 "use strict";
 // Fierro Vector on the phone. Shows one driver what to work on, from the laps and practice summary their PC uploads.
 // Friends who share the same space show up in Team.
-const API="https://lpedwlvhaqjpeimgpbzx.supabase.co/rest/v1/rpc/",KEY="sb_publishable_jrEOVDLKlOaqmJ_Kut4SSQ_iNoaDcuz";
+const API="https://ktoacsbiefncbytfxdde.supabase.co/rest/v1/rpc/",KEY="sb_publishable_hW2_xFZ_prAl5tzpxHLrPA_G0r7ajvy";
 const $=q=>document.querySelector(q),M=$("#m");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 // The demo (demo/) keeps everything in memory, so it can never touch a real sign-in on the same phone.

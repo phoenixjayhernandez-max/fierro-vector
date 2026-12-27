@@ -2,7 +2,7 @@
 (()=>{
   const $=s=>document.querySelector(s),say=$("#say"),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const lb=$("#look"),isD=()=>look.apply(look.now()),ll=()=>lb.textContent=isD()?"Light":"Dark";lb.onclick=()=>{look.set(isD()?"light":"dark");ll()};ll();
-  const URL0="https://lpedwlvhaqjpeimgpbzx.supabase.co/rest/v1/rpc/ps_tester_open",PUB="sb_publishable_jrEOVDLKlOaqmJ_Kut4SSQ_iNoaDcuz";
+  const URL0="https://ktoacsbiefncbytfxdde.supabase.co/rest/v1/rpc/ps_tester_open",PUB="sb_publishable_hW2_xFZ_prAl5tzpxHLrPA_G0r7ajvy";
   let key=new URLSearchParams(location.hash.slice(1)).get("key")||"";
   try{if(key)localStorage.setItem("fv-tester",key);else key=localStorage.getItem("fv-tester")||""}catch(e){}
   const link=()=>location.origin+location.pathname+"#key="+encodeURIComponent(key),win=/Windows/.test(navigator.userAgent);
