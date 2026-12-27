@@ -284,6 +284,28 @@ function runsSVG(R){
   ln=(k,c,w)=>`<path d="${R.map((r,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(r[k]).toFixed(1)).join("")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>${R.map((r,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(r[k]).toFixed(1)}" r="5" fill="${c}"/>`).join("")}`;
   return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Average and best lap for your last ${R.length} sessions. Average went from ${fmt(R[0].avg)} to ${fmt(R[R.length-1].avg)}.">${ln("avg","var(--edge)",3)}${ln("best","var(--acc)",4)}</svg><div class="lg"><span><i style="background:var(--acc)"></i>Best lap</span><span><i style="background:var(--edge)"></i>Average lap</span><span class="mu">Lower is faster</span></div>`;
 }
+// ---- Target times: how your best compares with race pace in the same class
+const CLS={LMGT3:"LMGT3",LMH:"Hypercar",LMP2elms:"LMP2 (ELMS)",LMP2wec:"LMP2 (WEC)",LMP3:"LMP3",GTE:"GTE",NASCAR:"NASCAR"};
+const RUNGS=[[100,"Alien"],[101,"Competitive"],[103,"Good"],[105,"Midpack"],[106,"Tail-ender"]];
+// Track name, then its layouts: [sheet name, length in meters, words in the game's name that settle it]. The first one is the usual one.
+const LAYS=[[/bahrain/i,["Bahrain (wec)",5400],["Bahrain (endurance)",6290,/endurance/i],["Bahrain (outer)",3540,/outer/i],["Bahrain (paddock)",3700,/paddock/i]],[/barcelona|catalunya/i,["Barcelona"]],[/sarthe|le mans/i,["Circuit de la Sarthe"],["Circuit de la Sarthe (straight)",0,/straight|mulsanne|chicane/i]],[/americas|cota/i,["COTA",5500],["COTA (national)",3700,/national/i]],[/daytona/i,["Daytona"]],[/fuji/i,["Fuji (chicane)"],["Fuji (classic)",0,/classic/i]],[/imola|enzo e dino/i,["Imola"]],[/indianapolis/i,["Indianapolis"]],[/interlagos|carlos pace/i,["Interlagos"]],[/laguna/i,["Laguna Seca"]],[/long beach/i,["Long Beach"]],[/monza/i,["Monza"],["Monza (curvagrande)",0,/curva ?grande/i]],[/ricard/i,["Paul Ricard",0,/^$/],["Paul Ricard (1A)",0,/1a(?!.*v2)/i],["Paul Ricard (1A v2)",0,/1a.*v2(?!.*short)/i],["Paul Ricard (1A v2 short)",0,/1a.*v2.*short/i],["Paul Ricard (3A)",0,/3a/i]],[/algarve|portim/i,["Portimao"]],[/lusail|losail|qatar/i,["Qatar",5400],["Qatar (short)",3700,/short/i]],[/road atlanta/i,["Road Atlanta"]],[/silverstone/i,["Silverstone (GP)",5880],["Silverstone (National)",2640,/national(?! circuit gp)/i],["Silverstone (International)",2980,/international layout/i]],[/sebring/i,["Sebring",5950],["Sebring (school)",3200,/school/i]],[/spa/i,["Spa"]],[/watkins/i,["Watkins Glen",5450],["Watkins Glen (short)",3930,/short/i]]];
+function layoutOf(track,L){const T=LAYS.find(t=>t[0].test(track));if(!T)return null;const O=T.slice(1),all=O.map(o=>o[0]),own=J(ls.get("lay"),{})[track];if(all.includes(own))return{all,name:own};
+  const word=O.find(o=>o[2]?.test(track));if(word)return{all,name:word[0]};
+  if(O.every(o=>o[1])){const n=O.slice().sort((a,b)=>Math.abs(a[1]-L)-Math.abs(b[1]-L))[0];return{all,name:Math.abs(n[1]-L)<n[1]*.05?n[0]:""}}
+  return{all,name:/ricard/i.test(track)?"":all[0]}}
+// The PC sends the team's name, not the class. Only teams that run one class are listed; for the rest the driver picks once.
+const TEAMCLS=[[/gt3|^iron lynx 202[56]|manthey|^garage 59|akkodis asp/i,"LMGT3"],[/aston martin thor|toyota gazoo|porsche penske|cadillac hertz|peugeot totalenergies|alpine endurance|genesis magma|isotta fraschini/i,"LMH"]];
+const carKey=c=>c.replace(/:\w+$/,""),clsOf=c=>J(ls.get("cls"),{})[carKey(c)]||TEAMCLS.find(t=>t[0].test(c))?.[1]||"";
+const remember=(k,a,b)=>{const o=J(ls.get(k),{});o[a]=b;ls.set(k,JSON.stringify(o))};
+const paceName=(t,a)=>RUNGS.find(r=>t<=a*r[0]/100+.005)?.[1]||"Practice";
+const fmt2=t=>{const c=Math.round(t*100),m=Math.floor(c/6000);return m+":"+((c%6000)/100).toFixed(2).padStart(5,"0")};
+// The next whole percent down, so the step is never much more than 1% of a lap.
+const nextT=(t,a)=>{let k=Math.ceil(t/a*100)-1;if(t-a*k/100<.1)k--;return k<100?null:Math.round(a*k)/100};
+let viewCls="";
+function targets(l,L){if(l.game!=="LMU"&&l.game!=="DEMO")return null;const lay=layoutOf(l.track,L);if(!lay||!window.FV_TIMES)return null;
+  const own=clsOf(l.car),cls=viewCls||own,T=FV_TIMES.t[lay.name]?.[cls];
+  const lap=cls===own?l:laps.filter(x=>x.driver===me&&key(x)===key(l)&&clsOf(x.car)===cls).sort((a,b)=>a.lap_time-b.lap_time)[0];
+  return{lay,own,cls,a:T?.[0],patch:T?.[1],lap}}
 let tab="corners";
 async function home(id){
   const T=best().filter(t=>t.d[me]);if(!T.length)return firstLap();
@@ -292,6 +314,7 @@ async function home(id){
   M.innerHTML=`<div class="field">${pick}<div class="sk" style="height:280px;margin-top:14px"></div></div>`;
   const l=mineOn(sel.track);let g,p;try{g=await load(l);p=await practice(sel.track)}catch(e){console.error(e);if(id===run)noLoad();return}
   if(id!==run)return;
+  if(home.of!==sel.track){home.of=sel.track;viewCls=""}
   const top=p?p.corners.filter(c=>c.lost>=.02).sort((a,b)=>b.lost-a.lost).slice(0,5):[],hot=top.slice(0,3),at=d=>Math.min(N-1,Math.round(d/g.L*N)),plan=mine().plan?.[sel.track],now=plan&&p?.corners.find(c=>Math.abs(c.d-plan.d)<60);
   const tn=hot.every(c=>/^T\d+[A-Z]?$/i.test(c.n));
   const map=mapSVG(g,{c1:"var(--acc)",zones:hot.map(c=>({i:at(c.d)})),names:tn?hot.map(c=>c.n.slice(1)):null,col:i=>hot.some(c=>i>=at(c.a)&&i<=at(c.b))?"var(--lose)":""});
@@ -309,16 +332,39 @@ async function home(id){
     laps:L0?.laps?.length?`<p class="mu sm">${when(L0.at)}</p><div class="list" style="--w:84px">${L0.laps.slice(0,10).map(x=>`<div class="ln${x.ok?"":" out"}"><b class="num">${fmt(x.t)}</b><span class="mu">${x.ok?x.at_worst?`Lost most at ${esc(x.at_worst)}`:x.best||Math.abs(x.t-l.lap_time)<.0005?"Your best":"":"Doesn't count"}</span><span class="num">${x.ok&&Math.abs(x.t-l.lap_time)>.0005?off(x.t):""}</span></div>`).join("")}</div>`
       :Q?`<p class="mu sm">${when(Q.at)}</p><div class="list" style="--w:84px"><div class="ln"><b class="num">${fmt(Q.best)}</b><span class="mu">Best that run</span><span class="num">${Math.abs(Q.best-l.lap_time)>.0005?off(Q.best):""}</span></div><div class="ln"><b class="num">${fmt(Q.avg)}</b><span class="mu">Average of ${Q.laps}</span><span class="num">${off(Q.avg)}</span></div></div>`:`<p class="mu">Your laps show up here after your next run.</p>`,
     progress:R.length>1?`<p><b>${df>.05?`Your average is ${df.toFixed(2)}s quicker`:df<-.05?`Your average is ${(-df).toFixed(2)}s slower`:"Your pace is steady"}</b> <span class="mu">over ${R.length} runs here</span></p>${runsSVG(R)}${ideal?`<p class="mu sm">Possible is your best run through every corner, put together. It's ${(l.lap_time-p.ideal).toFixed(2)}s under your best.</p>`:""}`:`<p class="mu">Your progress shows up here after 2 runs.</p>`};
+  tabs.targets="";
   if(lasts[sel.track])tabs.laps+=`<button class="tx" id="lastcmp">Race your last clean lap against your best</button>`;
-  M.innerHTML=`<div class="field home">${pick}${map}<div class="stats">${stat("Best",fmt(l.lap_time))}${Number.isFinite(lastBest)?stat("Last run",fmt(lastBest)):""}${ideal?stat("Possible",fmt(p.ideal)):""}</div><button class="wide" id="alld">See all the data from this lap</button></div>${lead}
-  <div class="seg" role="group" aria-label="Show">${[["corners","Corners"],["laps","Laps"],["progress","Progress"]].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${n}</button>`).join("")}</div>${Object.keys(tabs).map(k=>`<div data-pane="${k}"${k===tab?"":" hidden"}>${tabs[k]}</div>`).join("")}`;
-  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",x===b));document.querySelectorAll("[data-pane]").forEach(x=>x.hidden=x.dataset.pane!==tab)});
+  M.innerHTML=`<div class="field home">${pick}${map}<div class="stats">${stat("Best",fmt(l.lap_time))}${Number.isFinite(lastBest)?stat("Last run",fmt(lastBest)):""}${ideal?stat("Possible",fmt(p.ideal)):""}</div><div id="pace"></div><button class="wide" id="alld">See all the data from this lap</button></div>${lead}
+  <div class="seg four" role="group" aria-label="Show">${[["corners","Corners"],["laps","Laps"],["progress","Progress"],["targets","Targets"]].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${n}</button>`).join("")}</div>${Object.keys(tabs).map(k=>`<div data-pane="${k}"${k===tab?"":" hidden"}>${tabs[k]}</div>`).join("")}`;
+  const showTab=k=>{tab=k;document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.tab===tab));document.querySelectorAll("[data-pane]").forEach(x=>x.hidden=x.dataset.pane!==tab)};
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+  // the run average only counts when every car you've driven here is the same class
+  const one=new Set(laps.filter(x=>x.driver===me&&key(x)===sel.track).map(x=>clsOf(x.car))).size===1;
+  paintTargets(l,g.L,one&&Q?Q.avg:null,showTab);
   bind();
   document.querySelectorAll("[data-study]").forEach(b=>b.onclick=()=>{const d=+b.dataset.study,z=g.zones.map((z,j)=>[Math.abs(z.i-at(d)),j]).sort((a,b)=>a[0]-b[0])[0];zi=z?z[1]:0;sel.s=l.id;mode="guide";q=round=null;view="study";draw();scrollTo(0,0)});
   if($("#pset"))$("#pset").onclick=async()=>{const r=await saveMe({plan:{...mine().plan,[sel.track]:{n:c.n,d:c.d,from:c.lost,at:p.at}}});draw();scrollTo(0,0);toast(r===true?`${c.n} is your focus`:savedMsg(r))};
   if($("#pdone"))$("#pdone").onclick=async()=>{const pl={...mine().plan};delete pl[sel.track];await saveMe({plan:pl});draw();scrollTo(0,0)};
   $("#alld").onclick=()=>{sel.f=l.id;view="data";draw();scrollTo(0,0)};
   if($("#lastcmp"))$("#lastcmp").onclick=()=>{sel.a=lasts[sel.track].id;sel.b=l.id;view="cmp";draw();scrollTo(0,0)};
+}
+function paintTargets(l,L,avg,showTab){
+  const box=$('[data-pane="targets"]'),line=$("#pace"),T=targets(l,L);if(!box)return;const again=()=>paintTargets(l,L,avg,showTab);
+  if(!T){line.innerHTML="";box.innerHTML=`<p class="mu">There are no target times for this track. They're only for Le Mans Ultimate right now.</p>`;return}
+  const{lay,own,cls,a,lap}=T,goal=mine().goals?.[sel.track],t=lap?.lap_time,next=a&&t?nextT(t,a):null,home0=cls===own;
+  if(home0)line.innerHTML=a&&t?`<button class="pace"><span><b>${paceName(t,a)} pace</b><span class="mu"> ${goal&&t>goal?`${(t-goal).toFixed(2)}s to your goal`:next?`next target ${fmt2(next)}`:"nothing left to chase"}</span></span><span aria-hidden="true">&#8250;</span></button>`:`<button class="pace"><span><b>Set a target time</b></span><span aria-hidden="true">&#8250;</span></button>`;
+  const op=(v,n,x)=>`<option value="${esc(v)}"${v===x?" selected":""}>${esc(n)}</option>`;
+  const picks=`<div class="two tg"><div><label for="tc">Class</label><select id="tc">${cls?"":op("","Pick your class","")}${Object.entries(CLS).map(([k,n])=>op(k,n,cls)).join("")}</select></div><div><label${lay.all.length>1?' for="tl"':""}>Layout</label>${lay.all.length>1?`<select id="tl">${lay.name?"":op("","Pick the layout","")}${lay.all.map(n=>op(n,n,lay.name)).join("")}</select>`:`<p class="fixed">${esc(lay.name)}</p>`}</div></div>`;
+  const row=(k,n)=>{const v=Math.round(a*k)/100,got=t&&t<=v+.005,isG=goal&&Math.abs(goal-v)<.006;return`<div class="ln${got?" got":""}"><b>${n}</b><span class="num">${fmt2(v)}</span>${got?`<span class="good sm">Done</span>`:isG?`<span class="sm"><b>Your goal</b></span>`:`<button class="tx" data-goal="${v}" aria-label="Make ${fmt2(v)} my goal">Set goal</button>`}</div>`};
+  const G=goal?`<p class="sm">Goal: <b class="num">${fmt(goal)}</b> ${t?t<=goal?`<span class="good">beaten</span>`:`<span class="mu">${(t-goal).toFixed(2)}s to go</span>`:""} <button class="tx in" id="gx">Remove</button></p>`:"";
+  box.innerHTML=picks+(!cls||!lay.name?`<p class="mu">${!cls?`Your PC doesn't send the class of the ${esc(brand(l.car))}, so pick it once and this phone remembers.`:"This track has more than one layout. Pick the one you drove."}</p>`
+    :!a?"":`${t?`<div class="tnow"><h3>${paceName(t,a)} pace${home0?"":` in ${esc(CLS[cls])}`}</h3><p class="mu">Your best is <span class="num">${fmt(t)}</span>, ${t>a?`${(t/a*100-100).toFixed(1)}% off alien pace`:"alien pace or better"}.${avg&&home0?` Your last run averaged <span class="num">${fmt(avg)}</span>, ${paceName(avg,a).toLowerCase()} pace.`:""}</p>${next&&!(goal&&goal<t&&goal>=next-.006)?`<button class="p wide" data-goal="${next}">Make ${fmt2(next)} my goal</button>`:""}</div>`:`<p class="mu">You haven't set a lap here in this class yet.</p>`}${G}
+    <div class="list tl">${RUNGS.map(([k,n])=>row(k,n)).join("")}</div><p class="mu sm">Race pace, so hold it lap after lap, not just once.${T.patch==="1.5+"?"":T.patch?` These times are from game version ${T.patch.replace("+","")} or later.`:" The sheet estimates this one."} Times by <a href="https://www.youtube.com/@ohne_speed" target="_blank" rel="noopener">Ohne Speed</a>, updated ${new Date(FV_TIMES.when+"T12:00").toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"})}.</p>`);
+  const lb=line.querySelector("button");if(lb)lb.onclick=()=>{showTab("targets");$(".seg.four").scrollIntoView({behavior:"smooth",block:"start"})};
+  $("#tc").onchange=e=>{const v=e.target.value;if(!own&&v){remember("cls",carKey(l.car),v);viewCls=""}else viewCls=v===own?"":v;again();$("#tc").focus({preventScroll:true})};
+  if($("#tl"))$("#tl").onchange=e=>{remember("lay",l.track,e.target.value);again();$("#tl").focus({preventScroll:true})};
+  const save=async v=>{const goals={...mine().goals};if(v)goals[sel.track]=v;else delete goals[sel.track];const k=sel.track,w=saveMe({goals});again();const ok=await w;toast(ok===true?v?`Goal set: ${fmt2(v)}`:"Goal removed":savedMsg(ok));if(k===sel.track&&view==="home")again()};
+  box.querySelectorAll("[data-goal]").forEach(b=>b.onclick=()=>save(+b.dataset.goal));if($("#gx"))$("#gx").onclick=()=>save(0);
 }
 // ---- Who holds each corner
 // The fastest lap decides where the corners start and end, then everyone is timed over the same stretch.
