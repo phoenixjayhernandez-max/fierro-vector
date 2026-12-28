@@ -2,7 +2,7 @@
 // Fierro Vector on the phone. Shows one driver what to work on, from the laps and practice summary their PC uploads.
 // Friends who share the same space show up in Team.
 const API="https://ktoacsbiefncbytfxdde.supabase.co/rest/v1/rpc/",KEY="sb_publishable_hW2_xFZ_prAl5tzpxHLrPA_G0r7ajvy";
-const VERSION="V42";
+const VERSION="V43";
 const $=q=>document.querySelector(q),M=$("#m");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 // The demo (demo/) keeps everything in memory, so it can never touch a real sign-in on the same phone.
@@ -801,7 +801,20 @@ function tickLive(){
 $("#nav").onclick=e=>{const v=e.target.closest("button")?.dataset.v;if(v){view=v;pickC=null;prof="";editing=false;draw();scrollTo(0,0)}};
 if(me&&pin&&!signed()&&!DEMO)making=true; // a phone with a PIN gets asked to set up its account when it opens
 setInterval(()=>{if(waiting&&!document.hidden)checkIn()},10000);
-addEventListener("DOMContentLoaded",()=>{holdCode();draw();if(late)toast(late);if(code)sync()}); // after setups.js has loaded
+let landed="";try{landed=sessionStorage.getItem("fv-moved")||"";sessionStorage.removeItem("fv-moved")}catch(e){}if(["study","data","cmp","team","me"].includes(landed))view=landed; // it just moved to a new version: open where you were
+addEventListener("DOMContentLoaded",()=>{holdCode();draw();if(late)toast(late);else if(landed)toast("Updated to the newest version");if(code)sync()}); // after setups.js has loaded
 if(!DEMO||DEMO.live){pollLive();setInterval(()=>{if(!document.hidden){tickLive();tickRadio()}},100)}
 setInterval(()=>{if(!document.hidden)sync()},60000);addEventListener("online",()=>sync());document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
-if(!DEMO&&"serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+// A phone keeps the app asleep instead of closing it, so it looks for a new version each time it's opened and moves to it by itself.
+// Never while you're typing, in a quiz or waiting on your data: then it moves when you next change tabs.
+if(!DEMO&&"serviceWorker"in navigator){
+  const SW=navigator.serviceWorker;let reg,ready=false,woke=Date.now(),asked=0;const had=!!SW.controller;
+  const busy=()=>editing||making||want||recov||view==="study"&&round||typeof mine2!=="undefined"&&mine2||$("#pvg")?.disabled||[...document.querySelectorAll("#m input,#m textarea")].some(e=>e===document.activeElement||!["checkbox","radio","file"].includes(e.type)&&e.value!==e.defaultValue||e.type==="file"&&e.files.length);
+  const move=()=>{if(!ready||busy())return;ready=false;try{sessionStorage.setItem("fv-moved",view)}catch(e){}location.reload()};
+  const look=()=>{if(reg&&Date.now()-asked>15000){asked=Date.now();reg.update().catch(()=>{})}};
+  SW.addEventListener("controllerchange",()=>{if(!had&&!ready&&!asked)return;ready=true;if(document.hidden||Date.now()-woke<15000)move()});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){woke=Date.now();move();look()}});
+  addEventListener("pageshow",e=>{if(e.persisted){woke=Date.now();look()}});setInterval(()=>{if(!document.hidden)look()},300000);
+  $("#nav").addEventListener("click",()=>setTimeout(move));
+  SW.register("sw.js",{updateViaCache:"none"}).then(r=>{reg=r;if(had)look()}).catch(()=>{});
+}
