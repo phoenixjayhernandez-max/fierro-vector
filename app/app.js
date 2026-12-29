@@ -2,7 +2,7 @@
 // Fierro Vector on the phone. Shows one driver what to work on, from the laps and practice summary their PC uploads.
 // Friends who share the same space show up in Team.
 const API="https://ktoacsbiefncbytfxdde.supabase.co/rest/v1/rpc/",KEY="sb_publishable_hW2_xFZ_prAl5tzpxHLrPA_G0r7ajvy";
-const VERSION="V43";
+const VERSION="V44";
 const $=q=>document.querySelector(q),M=$("#m");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 // The demo (demo/) keeps everything in memory, so it can never touch a real sign-in on the same phone.
@@ -286,6 +286,35 @@ function firstLap(){
 const LOWER=t=>t[0].toLowerCase()+t.slice(1);
 function todoOf(c){const w=[],b=c.brk==null?0:ft(Math.abs(c.brk)),v=c.min==null?0:mph(c.min),t=c.thr==null?0:ft(c.thr);
   if(b>=10)w.push(`Brake ${b} ft ${c.brk<0?"later":"earlier"}`);if(v<=-1)w.push(`Carry ${-v} mph more through the middle`);if(t>=10)w.push(`Get on the gas ${t} ft sooner`);return w}
+// ---- Stint Check: did your pace hold from the start of a run to the end? Tested by tools/test-stint.mjs.
+// L is a run's laps, newest first: {no,t,ok,at,at_worst,lost}. Returns null until one stretch has 8 clean laps.
+function stintOf(L){
+  const A=(L||[]).filter(x=>Number.isFinite(x?.t)&&x.t>0).slice().sort((a,b)=>a.no-b.no),good=A.filter(x=>x.ok);if(good.length<8)return null;
+  const mid=v=>v.slice().sort((a,b)=>a-b)[v.length>>1],M0=mid(good.map(x=>x.t)),parts=[[]];
+  A.forEach((x,i)=>{const p=A[i-1];
+    // A missing lap or a long wait means you left the track. 20s lost could be a pit stop, so tires and fuel may have changed. Both start a new stretch.
+    if(p&&(x.no!==p.no+1||x.at&&p.at&&x.at-p.at-x.t>15))parts.push([]);
+    if(x.t>M0+20){parts.push([]);return}
+    if(x.ok&&x.t<=M0*1.04)parts[parts.length-1].push(x)}); // spins, traffic and laps that don't count are left out
+  const s=parts.filter(x=>x.length>=8).pop();if(!s)return null;
+  const n=Math.min(5,Math.floor(s.length/2)),E=s.slice(0,n),Z=s.slice(-n),avg=v=>v.reduce((a,x)=>a+x.t,0)/v.length,va=v=>{const m=avg(v);return v.reduce((a,x)=>a+(x.t-m)**2,0)/(v.length-1)};
+  const early=avg(E),late=avg(Z),d=late-early,need=Math.max(.15,1.5*Math.sqrt((va(E)+va(Z))/n)); // smaller than your normal lap-to-lap wobble says nothing
+  const count=v=>{const c={};v.forEach(x=>{if(x.at_worst)c[x.at_worst]=(c[x.at_worst]||0)+1});return c},cz=count(Z),ce=count(E),w=Object.keys(cz).sort((a,b)=>cz[b]-cz[a])[0];
+  return{laps:s,n,early,late,d,is:d>need?"faded":d<-need?"faster":"held",E,Z,corner:w&&cz[w]>=2&&cz[w]*2>=n&&cz[w]>(ce[w]||0)?{n:w,late:cz[w],early:ce[w]||0}:null};
+}
+function stintSVG(s){
+  const W=600,H=150,v=s.laps.map(x=>x.t),lo=Math.min(...v),hi=Math.max(...v),a=s.laps[0].no,b=s.laps[s.laps.length-1].no,X=no=>14+(no-a)*(W-28)/(b-a),Y=t=>16+(H-32)*(1-(t-lo)/((hi-lo)||1)),
+  bar=(p,t)=>`<path d="M${X(p[0].no).toFixed(1)} ${Y(t).toFixed(1)}H${X(p[p.length-1].no).toFixed(1)}" stroke="var(--acc)" stroke-width="5" stroke-linecap="round"/>`;
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Lap times for laps ${a} to ${b}. The first ${s.n} average ${fmt(s.early)}, the last ${s.n} average ${fmt(s.late)}."><path d="${s.laps.map((x,i)=>(i?"L":"M")+X(x.no).toFixed(1)+" "+Y(x.t).toFixed(1)).join("")}" fill="none" stroke="var(--edge)" stroke-width="3" stroke-linejoin="round"/>${s.laps.map(x=>`<circle cx="${X(x.no).toFixed(1)}" cy="${Y(x.t).toFixed(1)}" r="5" fill="var(--edge)"/>`).join("")}${bar(s.E,s.early)}${bar(s.Z,s.late)}</svg><div class="lg"><span><i style="background:var(--edge)"></i>Each lap</span><span><i style="background:var(--acc)"></i>Average</span><span class="mu">Lower is faster</span></div>`;
+}
+function stintHTML(s,corners,day){
+  if(!s)return"";
+  const nos=v=>`${+v[0].no} to ${+v[v.length-1].no}`,k=s.is==="faded"&&s.corner,z=k&&(corners||[]).find(c=>c.n===k.n);
+  return`<section class="lead stint"><div class="row"><h2>${s.is==="faded"?"You faded late in the run":s.is==="faster"?"You got quicker as the run went on":"Your pace held up"}</h2><b class="num big${s.is==="faded"?" bad":s.is==="faster"?" good":""}">${s.d>=0?"+":"-"}${Math.abs(s.d).toFixed(2)}s</b></div>
+  <p class="mu">Stint Check, ${esc(day)}</p>${stintSVG(s)}
+  <div class="stats" style="margin-top:12px"><div><span>Laps ${nos(s.E)}</span><b class="num">${fmt(s.early)}</b></div><div><span>Laps ${nos(s.Z)}</span><b class="num">${fmt(s.late)}</b></div></div>
+  ${k?`<p><b>${esc(k.n)}</b> was your worst corner on ${k.late} of those last ${s.n} laps${k.early?`, up from ${k.early} of the first ${s.n}`:""}.</p>`:""}<p class="mu sm">Averages leave out spins, slow laps and laps that don't count.</p>${z?`<div class="btns"><button data-study="${z.d}">Study ${esc(k.n)}</button></div>`:""}</section>`;
+}
 function runsSVG(R){
   const W=600,H=170,v=R.flatMap(r=>[r.best,r.avg]),lo=Math.min(...v),hi=Math.max(...v),X=i=>14+i*(W-28)/(R.length-1),Y=t=>16+(H-32)*(1-(t-lo)/((hi-lo)||1)),
   ln=(k,c,w)=>`<path d="${R.map((r,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(r[k]).toFixed(1)).join("")}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>${R.map((r,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(r[k]).toFixed(1)}" r="5" fill="${c}"/>`).join("")}`;
@@ -358,7 +387,7 @@ async function home(id){
     progress:R.length>1?`<p><b>${df>.05?`Your average is ${df.toFixed(2)}s quicker`:df<-.05?`Your average is ${(-df).toFixed(2)}s slower`:"Your pace is steady"}</b> <span class="mu">over ${R.length} runs here</span></p>${runsSVG(R)}${ideal?`<p class="mu sm">Possible is your best run through every corner, put together. It's ${(l.lap_time-p.ideal).toFixed(2)}s under your best.</p>`:""}`:`<p class="mu">Your progress shows up here after 2 runs.</p>`};
   tabs.targets="";
   if(lasts[sel.track])tabs.laps+=`<button class="tx" id="lastcmp">Race your last clean lap against your best</button>`;
-  M.innerHTML=`<div class="field home">${pick}${map}<div class="stats">${stat("Best",fmt(l.lap_time))}${Number.isFinite(lastBest)?stat("Last run",fmt(lastBest)):""}${ideal?stat("Possible",fmt(p.ideal)):""}</div><div id="pace"></div><button class="pace" id="sus1"><span><b>Setups</b><span class="mu"> for this track</span></span><span aria-hidden="true">&#8250;</span></button><button class="wide" id="alld">See all the data from this lap</button></div>${lead}
+  M.innerHTML=`<div class="field home">${pick}${map}<div class="stats">${stat("Best",fmt(l.lap_time))}${Number.isFinite(lastBest)?stat("Last run",fmt(lastBest)):""}${ideal?stat("Possible",fmt(p.ideal)):""}</div><div id="pace"></div><button class="pace" id="sus1"><span><b>Setups</b><span class="mu"> for this track</span></span><span aria-hidden="true">&#8250;</span></button><button class="wide" id="alld">See all the data from this lap</button></div>${lead}${stintHTML(stintOf(L0?.laps),p?.corners,L0?when(L0.at):"")}
   <div class="seg four" role="group" aria-label="Show">${[["corners","Corners"],["laps","Laps"],["progress","Progress"],["targets","Targets"]].map(([k,n])=>`<button data-tab="${k}" aria-pressed="${k===tab}">${n}</button>`).join("")}</div>${Object.keys(tabs).map(k=>`<div data-pane="${k}"${k===tab?"":" hidden"}>${tabs[k]}</div>`).join("")}`;
   const showTab=k=>{tab=k;document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.tab===tab));document.querySelectorAll("[data-pane]").forEach(x=>x.hidden=x.dataset.pane!==tab)};
   document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
